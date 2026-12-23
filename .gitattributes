@@ -1,0 +1,11 @@
+# The offline HTML embeds the original CSS, fonts, scripts and example files.
+# Keep exact working bytes on checkout even when core.autocrlf is enabled.
+# Respect the original LF and CRLF endings when checking trailing whitespace.
+* -text whitespace=cr-at-eol
+*.woff2 binary
+*.webp binary
+*.jpg binary
+art/xlsx.full.min.js -diff
+/星穹战机[[:space:]]1.0.html -diff
+/教师使用指南.html -diff
+/cloudport-math/课例/*.html -diff

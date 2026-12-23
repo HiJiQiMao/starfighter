@@ -1,0 +1,45 @@
+<svg class="airHarbor" aria-hidden="true" viewBox="0 0 1600 610" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="airWater" x2=".04" y2="1"><stop stop-color="#799ea7"/><stop offset=".18" stop-color="#306581"/><stop offset="1" stop-color="#082a4a"/></linearGradient>
+    <linearGradient id="airShimmer"><stop stop-color="#e7b37b" stop-opacity="0"/><stop offset=".48" stop-color="#ffe0a1"/><stop offset=".6" stop-color="#ffde95"/><stop offset="1" stop-color="#fea887" stop-opacity="0"/></linearGradient>
+    <linearGradient id="airCliff" x2=".12" y2="1"><stop stop-color="#6c9b99"/><stop offset=".38" stop-color="#385878"/><stop offset="1" stop-color="#183652"/></linearGradient>
+    <linearGradient id="airRoof" x2=".85" y2=".35"><stop stop-color="#214662"/><stop offset=".75" stop-color="#7394ad"/><stop offset="1" stop-color="#eab683"/></linearGradient>
+    <linearGradient id="airDeck" x2=".1" y2="1"><stop stop-color="#34617b"/><stop offset="1" stop-color="#12233a"/></linearGradient>
+    <g id="airBox"><path fill="#825043" d="M0 0h49v27H0z"/><path fill="#ffa344" d="m0 0 8-4h48l-7 4Z"/><path fill="#643944" d="m49 0 7-4v26l-7 5Z"/><path stroke="#d17c44" d="M5 4v18m6-18v18m6-18v18m6-18v18m6-18v18m6-18v18m6-18v18" stroke-width="3"/><path fill="#ffe3a5" d="M30 6h15v4H30z"/></g>
+    <g id="airTower">
+      <path fill="#344a62" d="M-18 0v-50l-18-23h72L17-49V0z"/><path fill="#5794a3" d="M-18 0v-50l-18-23h12l15 22v51z"/><path fill="#ffbd70" d="M-18 0h-5v-49l-15-23h5l15 22z"/>
+      <path fill="#162a48" d="m-38-72-6-23h88l-6 23Z"/><path fill="#8bdbde" d="m-32-79-3-11H0v11zm36 0v-11h18l-2 11z"/>
+      <path fill="#dff8ed" d="m-35-90 2 6L-5-90Z"/><path fill="#8797a3" d="m-49-95 15-8h68l15 8z"/><path fill="#ffd599" d="M-49-94h96v2h-96zm5 23h83v3h-83z"/>
+      <path d="M-11-99v-52m-14 49v-22m47 19v-30m-42 23h17M18-126h9" fill="none" stroke="#37455c" stroke-width="3"/>
+      <path fill="#38536d" d="M-2-103a14 14 0 0 1 28 0Z"/><path fill="#ffd888" d="M-3-103q1-16 16-14l-5 2-8 12z"/><circle cx="-11" cy="-152" r="3.5" fill="#ff9764"/><path stroke="#ffdd9b" stroke-width="3" d="M-24-31h44m-44 4h44"/>
+    </g>
+    <g id="airCrane" stroke="#233e53" fill="none" stroke-width="7"><path d="M0 0v-106h120V0M6-99l108 94M9-3l106-94M-44-90h204"/><path stroke="#ffcf79" stroke-width="3" d="M2-101h115M-38-87h196"/><path d="M65-91v44m-7-8 7 10 7-10" stroke="#0b334c" stroke-width="3"/></g>
+    <g id="airPortLamp"><path d="M0 0v-25m-5 0H5" stroke="#0c2641" stroke-width="4"/><rect x="-5" y="-29" width="10" height="5" fill="#87ecff"/><circle cy="-27" r="8" fill="#70dcfc" opacity=".21"/></g>
+    <g id="airPine" fill="#153951"><path d="m0 0 6-14h-4l6-12H5l5-15 6 15h-3l6 12h-4l7 14Z"/></g>
+    <g id="airFreighter"><path d="m-54 0 12 11h77L52 0H18v-6h-54v6z" fill="#14314e"/><path d="M-26-4v-16h20v16M0-4v-7h24v7" fill="#fff3c5"/><path d="M-21-17v-11m-8 13h22" stroke="#1f4058" stroke-width="2"/><path d="M32 8h85" stroke="#b5e2dc" stroke-width="2"/></g>
+  </defs>
+  <g fill="none" stroke="#fff8d3" opacity=".36"><path stroke-dasharray="1 12" stroke-width="3" d="M940 463q39-307 612-362"/><path stroke-width="1" d="M955 477q51-295 574-364"/><circle r="10" cx="1487" cy="109"/><path d="m1487 88v43m-21-22h42"/></g>
+  <path fill="#7c8f99" opacity=".75" d="m300 431 136-80 46 19 55-17 62-40 42 26 27-21 79 60 71 12 35 14 28-12 64 12 66-24 28 10 89 6 92-17 62 19 47-47 45-13 48-18 24-27 48 26 39 35 36-20 30 10 19-14 38 7v105z"/>
+  <path fill="#355b71" opacity=".9" d="M422 414 516 370l45 8 17-12 31 17 30 3 41 25 36 3 59-21 32 5 52 18 51-9 23 4 28 5 92-12 30 10 60-6 46-6 33 4 44-16 21 4 44-28 46-8 49-22 33 5 61-42 63 27 42-2v105H418z"/>
+  <path fill="url(#airWater)" d="M0 421H1600V610H0z"/>
+  <path fill="url(#airShimmer)" opacity=".83" d="M844 421h664l-35 4-74 4-106 6 136 4-167 4 65 2-93 4 159 5-28 4-199 4 106 3-138 2 94 6-195 8 141-1 82 6-203 4 107 5-264 9-121-11 233-9-88-1 84-9-130 1 145-9-242-7 224-8-18-6-157-2 38-4-100-5z"/>
+  <g fill="none" stroke="#9ccbd3" opacity=".56" stroke-width="2"><path d="m590 450 280-7m-109 34 174-6m-91 27 88 1m-245 30 110-10m-84 6 60-1m32 3 103-7m59 4 181-7m122-51 134 2m-207 55 168-13m-430-55 41-2m81-21h128m-87 9h48"/></g>
+  <g class="airScene st1"><use href="#airFreighter" transform="translate(1045,466) scale(.61)"/><use href="#airFreighter" transform="translate(829,450) scale(.38)"/>
+    <path fill="url(#airCliff)" d="m696 454 46-29 35-60 32-9 29-38 24 8 31 64 32 38 69 28Z"/><path fill="#8dada1" d="m745 423 31-57 33-10 29-38 14 5-27 45-29 7-21 43Z"/><path fill="#e7eacb" d="m683 455 206-4 108 4-195 6Z"/>
+    <path fill="#3d7171" d="m1300 467 43-27 40-43 23-22 69-9 23 28 52 65 50 8Z"/><use href="#airTower" transform="translate(1434 399) scale(.63)"/><use href="#airPine" transform="translate(1370 417)"/><use href="#airPine" transform="translate(1390 408) scale(.74)"/>
+  </g>
+  <g class="airScene st2"><path fill="url(#airCliff)" d="m504 498 123-120 30-75 69-9 27 39 71-8 35 85 141 71Zm706-36 24-20 62-68 29-12 58-93 48-23 39-61 21 12 38 89 71-24v248Z"/><path fill="#92a9a6" d="m1296 374 29-12 58-93 48-23 39-61-7 36-27 40-40 21-20 47-37 42-40 27ZM611 413l46-110 69-9-33 20-19 29-11 40Z"/><path fill="#142e4f" d="m966 551-210-167-62 27-50-55-143 121Zm362-54 85-65 42-73 43-2 102-84v227Z"/><g fill="#9cdae0"><path d="m1120 499 120-10 91 1-77 5-91 10zm-219-18 108 5 27 2-86 2z"/></g></g>
+  <g class="airScene st0 st3">
+    <path fill="#203752" d="M602 453h219l35 13h111l42 19 81-2 150-24h360v151H510Z"/>
+    <use href="#airCrane" transform="translate(772 463) scale(.62)"/><use href="#airCrane" transform="translate(696 463) scale(.91)"/><use href="#airTower" transform="translate(1427 460) scale(1.17)"/>
+    <path fill="#24435d" d="M1204 462h30v-28h29v-47h10v-29h5v29h12v39h12v-17h20v27h22v-29h34v35h57v-28h40v-23h28v74h-302z"/>
+    <path fill="#29647b" d="M1267 392h8v35h-8zm80 19h22v21h-22zm87 16h23v13h-23z"/><path fill="#ffaf73" d="M1247 440h6v9h-6zm22-43h5v24h-5zm37 16h8v11h-8zm39-2h5v13h-5zm11 2h5v10h-5z"/>
+    <path fill="#172d48" d="m1467 411 105-47 66 10v88h-171Z"/><path fill="url(#airRoof)" d="m1461 410 99-51 61 6-91 42Z"/>
+    <path fill="#78c4ce" d="M1492 417h108v9h-108z"/><path fill="#24354e" d="M1508 414h12v18h-12zm44 0h9v16h-9z"/>
+    <path fill="url(#airDeck)" d="m0 590 933-102 322-28h345v150H0Z"/><path fill="#5e8596" d="m711 610 572-145-372 145Zm261 0 326-142 170 142Z"/>
+    <path fill="#1a2b44" d="m896 610 397-145 73 145Z"/><path fill="#fbc273" d="m580 610 603-134-539 134zm471 0 239-141-214 141zM1560 610l-240-140 268 140Z"/>
+    <path d="M877 578 1269 468m204 119-163-119" stroke="#a3e6eb" fill="none" stroke-width="5" stroke-dasharray="28 9"/>
+    <use href="#airBox" transform="translate(612 455) scale(1.5)"/><use href="#airBox" transform="translate(694 455) scale(1.5)"/><use href="#airBox" transform="translate(647 411) scale(1.5)"/><use href="#airBox" transform="translate(785 453) scale(1.14)"/><use href="#airBox" transform="translate(1514 450) scale(1.67)"/>
+    <use href="#airPortLamp" transform="translate(941,517) scale(1.12)"/><use href="#airPortLamp" transform="translate(1033,497) scale(.87)"/><use href="#airPortLamp" transform="translate(1145,479) scale(.61)"/><use href="#airPortLamp" transform="translate(1507,503) scale(1.1)"/>
+  </g>
+</svg>

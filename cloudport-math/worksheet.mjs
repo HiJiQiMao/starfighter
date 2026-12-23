@@ -1,0 +1,37 @@
+// Printable extension of the four untimed problems. The answer key is screen-only.
+import {writeFileSync} from 'node:fs';
+import path from 'node:path';
+import {examples,diagram} from './board.mjs';
+import {stages} from './questions.mjs';
+const prompts=['每箱有几瓶？共有几箱？','每个岛分到几袋？用乘法验算。','哪一段是还没飞的路程？','先算到整点用了几分钟。'];
+const badges=`<svg viewBox="0 0 98 64" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2.2" aria-hidden="true"><path d="M2 48h27M6 56h12m8 0h16M10 40h12"/><g transform="rotate(-24 50 35)"><path d="m18 35 9-3 6-19 6-1 4 18 12-1-3-24 9 2 12 21 14 2q13 5 0 9l-14 2-12 21-9 2 3-24-12-1-4 18-6-1-6-19Z"/><path d="M22 35h39m7 0q12-7 18 0-5 6-18 0Z"/></g></svg>`;
+const sheet=(q,i)=>`<article><aside><h2><small>0${i+1}</small>${stages[i].name}</h2><p>${q.question}</p><div class="choices">${q.choices.map((a,n)=>`<div><i>${n+1}</i>${a}</div>`).join('')}</div></aside>
+  <section><div class="drawing">${diagram(i,false)}</div><span>${prompts[i]}</span><div class="write">算式或思路</div></section></article>`;
+const key=(q,i)=>`<section><b>${stages[i].name}　第 ${q.answer+1} 项　${q.result}</b><p>${q.explain}</p></section>`;
+export function worksheet(dir,page){
+  const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>云港补给行动 · 随堂练习单</title><style>
+*{box-sizing:border-box}body{margin:0;background:#e8eff4;color:#123248;font:16px/1.6 "Microsoft YaHei","PingFang SC",sans-serif}button,a{font:inherit;cursor:pointer}button,a{display:inline-flex;justify-content:center;align-items:center;border:1px solid #b6cfdc;border-radius:7px;font-size:16px;font-weight:750;padding:.56em 1em;background:white;text-decoration:none;color:#103042}button{background:#113a55;color:white}a:hover,button:hover{border-color:#0280b3;box-shadow:0 1px 8px #163c5c25}:focus-visible{outline:3px solid #ffac33;outline-offset:3px}
+header,main,details{max-width:1000px;margin:18px auto}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header div{margin-right:auto}header div strong{display:block;font-size:20px}header small{font-size:14px}details{background:#f1f9ff;border:1px solid #bacfdc;border-radius:8px}summary{cursor:pointer;padding:12px 16px;font-size:17px;font-weight:750}details>div{padding:0 16px 15px}details p{margin:.35em 0 .7em}details h3{font-size:1.16em;margin:.7em 0 .28em}details section{padding:8px 0;border-top:1px solid #cadae5}details section b{color:#00586a}
+main{background:white;padding:clamp(18px,3.2vw,37px);box-shadow:0 12px 50px #1a456912}h1,h2,p{margin:0}h1{font-size:2.21em;font-weight:900;letter-spacing:.04em}h1 small{font-size:.61em;margin-left:.65em;font-weight:550;border-left:1px solid #b8cad1;padding-left:.78em}main .head{display:flex;align-items:center;gap:1.3em;border-top:4px solid #0e4e67;padding:1.1em 0 .9em}main .head>svg{width:5.7em;flex:none;color:#116587}main .head p{font-size:.96em;color:#0c637c;font-weight:800;letter-spacing:.12em}.seat{margin-left:auto;white-space:nowrap;font-weight:700}.intro{border-top:1px solid #adbac2;color:#17465b;padding:.72em 0;font-size:1em}
+article{display:grid;grid-template-columns:1fr 1fr;gap:1.4em;border-top:2px solid #174560;padding:1em .15em 1.25em;break-inside:avoid;page-break-inside:avoid}article h2{font-size:1.24em;letter-spacing:.07em}article h2 small{font:800 1.12em/1.1 Arial;color:#05647a;padding-right:.55em;border-right:2px solid #84afbd;margin-right:.66em}article p{text-wrap:balance;font-size:1.13em;font-weight:700;line-height:1.65;margin:.43em 0 .65em}article section{display:flex;flex-direction:column;justify-content:space-between;gap:.24em}.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em;font-size:1em;line-height:1.52}.choices i{display:inline-flex;align-items:center;justify-content:center;width:1.55em;height:1.55em;color:#163e55;border:1px solid #416577;font:bold .93em Arial;border-radius:50%;margin-right:.46em}.routeDrawing{display:block;width:100%;height:auto;max-height:7.1em}.drawing svg text{fill:#15334d}.drawing svg [stroke]{stroke:#133959}.drawing svg rect{fill:#eff7fa;stroke:#1b5567;stroke-width:1.5}.drawing svg path[fill="#87e7ff"]{fill:#134b63}.drawing svg path[fill="#f7ac4b"]{fill:white;stroke:#133959}.drawing svg rect[fill="#87e7ff"]{fill:#b5dbe8}.drawing svg rect[fill="#ffcf77"]{fill:#fff0c4}.drawing svg path[stroke="#ffcf77"]{stroke:#916428}.drawing svg circle{fill:white}article section span{text-align:center;font-size:.9em;color:#334f63}.write{border-bottom:1px solid #94a7b6;height:3.24em;color:#496373;font-size:.78em}footer{display:flex;align-items:center;justify-content:space-between;gap:1em;flex-wrap:wrap;border-top:1px solid #7894a5;padding-top:.96em;font-size:.94em}
+@media screen and (max-width:1044px){body{padding:0 14px 14px}}@media screen and (max-width:740px){header div{flex-basis:100%}body{font-size:15px}article{grid-template-columns:1fr;gap:.9em}main .head{gap:.55em;flex-wrap:wrap}main .head>svg{width:3.7em}h1{font-size:1.7em}h1 small{display:block;font-size:.64em;margin:0;padding:0;border:none}main .head p{font-size:.78em}.seat{margin:.6em 0 0;flex-basis:100%}main,header,details{margin:12px auto}button,a{font-size:14px;padding-inline:.72em}.choices{font-size:clamp(13px,3.9vw,17px)}.choices i{margin-right:.3em}.intro{font-size:.95em}}
+@page{margin:12mm 13mm}@media print{body{background:white;font-size:10.6pt;color:#102737;margin:0;padding:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}header,details{display:none!important}main{max-width:none;margin:0;padding:0;box-shadow:none}main .head{padding:.65em 0 .5em;border-width:2pt}main h1{font-size:1.81em}main .head>svg{width:4.8em}article{height:49mm;padding:.72em .1em .86em;gap:1em;border-width:1.15pt}article h2{font-size:1.1em}article p{font-size:1.06em;margin:.38em 0 .67em}.choices{font-size:.96em}.intro{font-size:.93em;padding:.6em 0}article section span{font-size:.87em}.write{font-size:.82em;height:4.2em}footer{font-size:.93em;padding-top:.8em}}
+</style></head><body>
+<header><div><strong>云港补给行动 · 随堂练习单</strong><small>打印时只保留学生题面。请使用竖向 A4 或 Letter 纸。</small></div><a href="./${page}">打开数学课堂</a><button type="button" onclick="window.print()">打印学生页</button></header>
+<details><summary>教师备课和参考答案（投屏时请收起）</summary><div>
+<h3>课前先选节奏</h3>
+<p>把学生分成四组。每个站点轮到每组一次，依次完成装货、分送、算余程和推时刻，一共 16 题。组内先商量，再由代表点选或按数字键 1 至 4。四个站点可预览，点开始后从第一站起飞。</p>
+<p><b>五分钟热身</b>　每题最多 14 秒，包含飞行和揭晓预计 4 分 46 秒。答得快会提前结束，讨论和加时另算。建议预留切换时间。</p>
+<p><b>老师带练</b>　每题 30 秒。按回车发题，提交或超时后先锁定。再按一次回车揭晓，再按一次继续。下一组就位后重新发题。按 B 停表讨论，按 T 暂停，按 + 加 5 秒。也可以点屏幕下方的按钮。</p>
+<p><b>按班级调整</b>　开场点「课前调整」，可改每题时限、出题节奏和名单。需要保持每站四组依次作答时，保留四组、每组四题和原题序。修改题量、切模板、另导入 CSV 或改题序可能改变分配。</p>
+<h3>把课堂结果用到下一题</h3>
+<p>结课点「四站小结」，看每站答对次数和超时。课上来不及讲时，可以下载不含姓名的四站统计。点「讲评」会只看该站错题，先让学生试答，再按空格。点「再试一题」会打开与下方练习单对应的新题，先选答案，按一次空格看图，再按一次看解法，不改变课堂得分。</p>
+<p>「教师复盘」能导出本课成绩，再回备课清场换班。备课、名单和课堂明细只在本页暂存，请先备份。投影时保持编号显示。</p>
+<p>也可在原版《星穹战机 1.0》点「教师中心 → 课堂档案 → 导入配置或进度」，载入任一 JSON 后确认开课。四站小结与看图再练只在数学课堂单文件内提供。CSV 和 JSON 含答案，留给老师。打印练习单时保持默认缩放并关闭浏览器页眉页脚。</p>
+<h3>四道随堂练习的参考答案</h3>${examples.map(key).join('')}</div></details>
+<main><div class="head">${badges}<div><p>星穹战机　 /　 数学课堂</p><h1>云港补给行动<small>随堂练习单</small></h1></div><span class="seat">第 ______ 组　　 ______ 号</span></div>
+<p class="intro">先圈出你的选择，再写出算式或画图。完成后，选一题给同桌讲讲你是怎么算的。</p>
+${examples.map(sheet).join('')}
+<footer><b>自查　□ 看清单位　 □ 读懂问题　 □ 验算结果</b><span>我还想再练第 ______ 站。</span></footer></main></body></html>`;
+  writeFileSync(path.join(dir,'云港补给行动-随堂练习单.html'),html);
+}

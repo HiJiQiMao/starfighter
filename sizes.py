@@ -1,0 +1,10 @@
+from preview import sync_playwright,boot,pathlib,out
+with sync_playwright() as pw:
+ b,p=boot(pw);p.set_default_timeout(6000);errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
+ for n,w,h in [('mobile',400,852),('small',360,640),('tablet',820,1024),('landscape',844,390),('laptop',1366,768),('home',1440,850)]:
+  p.set_viewport_size({'width':w,'height':h});p.wait_for_timeout(510);p.screenshot(path=out/(n+'.jpg'),quality=94)
+  check=p.evaluate('''()=> { const all=[...document.querySelectorAll('#home button,#tools button,h1,#pilots')].filter(n=>n.offsetWidth);return {outside:all.filter(n=>{const b=n.getBoundingClientRect();return b.top<0||b.left<0||b.bottom>innerHeight||b.right>innerWidth}).map(n=>n.id||n.className),embedded:[...document.images].every(i=>i.naturalWidth&&i.src.startsWith('data:')),title:!!document.fonts.check('48px Ink')}}''')
+  print(n,check,flush=True)
+  assert not check['outside'] and check['embedded'] and check['title'],(n,check)
+ def grab(n):p.wait_for_timeout(300);p.screenshot(path=out/(n+'.jpg'),quality=92)
+ p.locator('#routeNext').click();grab('sunset');p.locator('#routeNext').click();p.locator('.pilot').nth(1).click();grab('nova');p.locator('#bankBtn').click();p.locator('.bank').nth(1).click();p.set_viewport_size({'width':393,'height':852});p.locator('#launchBtn').tap();p.locator('#prompt').wait_for(timeout=20000);grab('mobileq');assert '语文' in p.locator('#topic').inner_text();p.locator('#right').tap();p.wait_for_timeout(770);assert '/1' in p.locator('#correct').inner_text();p.locator('#pauseBtn').tap();p.get_by_text('返航结算').tap();p.locator('#modalActions button').first.tap();p.locator('#routeNext').tap();p.locator('.pilot').nth(2).tap();p.locator('#rushBtn').tap();grab('rime');p.locator('#launchBtn').tap();p.locator('#gates').wait_for(timeout=16000);p.wait_for_timeout(950);grab('free');p.keyboard.press('Digit1');p.wait_for_timeout(2600);grab('free2');assert p.locator('#wing').inner_text()=='×2';assert not errors;print('touch and flight PASS',errors);b.close()

@@ -1,0 +1,10 @@
+node_modules/
+__pycache__/
+test-out/
+release/
+*.zip
+*.tmp
+*.mp4
+.env
+.env.*
+/星穹战机 1.0-教师合集/

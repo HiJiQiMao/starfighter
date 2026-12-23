@@ -1,0 +1,70 @@
+<dialog id="test" aria-labelledby="testTitle" aria-describedby="checkHow">
+  <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+  <div class="checkInside">
+    <div class="checkBar"><h2 id="testTitle">投影自检</h2><span id="screenSize"></span><button id="fullscreen" autofocus>全屏查看</button><button id="dismiss" aria-label="关闭投影自检">返回</button></div>
+    <div class="testBody">
+      <p class="stage" id="checkHow">检查四角，请后排同学读出题目和选项。</p>
+      <section class="example" aria-label="模拟投影题，不计分"><p>从云港起飞，先飞 6 千米，再飞 8 千米。一共飞了多远？</p>
+        <div class="sampleAnswers"><div><kbd>1</kbd> 2 千米</div><div><kbd>2</kbd> 12 千米</div><div><kbd>3</kbd> 14 千米</div><div><kbd>4</kbd> 16 千米</div></div>
+      </section>
+      <div class="contrast"><span>浅色文字</span><span>时间提示</span><span>答对 ✓</span><span>再想想 ↻</span></div>
+      <p class="checkNote">看不清时请检查投影缩放。游戏里可开启「高对比」和「固定地平线」。</p>
+    </div>
+    <div class="checkAudio"><div><button id="tone"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2ZM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>试听提示音</button><span id="audioMsg" role="status">调低设备音量后，试听两声短音。</span></div><button id="done">完成自检 [[arrow]]</button></div>
+  </div>
+</dialog>
+<script>
+(()=>{
+  'use strict';
+  const el=id=>document.getElementById(id),view=el('test'),full=el('fullscreen'),tone=el('tone'),notice=el('audioMsg'),note=notice.textContent;
+  let owned=false,context=null,sources=[],serial=0,timer=0;
+  function measure(){
+    el('screenSize').textContent='当前窗口 '+innerWidth+' × '+innerHeight;
+    full.textContent=document.fullscreenElement?'退出全屏':'全屏查看';
+  }
+  function stop(){
+    ++serial;clearTimeout(timer);timer=0;
+    for(const src of sources){try{src.stop();src.disconnect()}catch{}}
+    sources=[];tone.disabled=false;
+    if(context){const old=context;context=null;try{old.close().catch(()=>{})}catch{}}
+  }
+  async function play(){
+    if(tone.disabled || !view.open)return;
+    stop();tone.disabled=true;
+    const id=serial;
+    const fail=()=>{if(id!==serial)return;stop();notice.textContent='未能播放。请检查浏览器声音权限或设备输出，再试一次。';};
+    try{
+      const ctx=context=new AudioContext();timer=setTimeout(fail,2500);
+      if(ctx.state!=='running')await ctx.resume();
+      if(serial!==id)return;
+      if(!view.open||ctx.state!=='running'){fail();return;}
+      clearTimeout(timer);notice.textContent='正在播放两声短音…';
+      for(const [order,freq] of [523.25,659.25].entries()){
+        const start=ctx.currentTime+.025+order*.31,osc=ctx.createOscillator(),env=ctx.createGain();
+        sources.push(osc);osc.type='sine';osc.frequency.value=freq;env.gain.setValueAtTime(0,start);env.gain.linearRampToValueAtTime(.085,start+.022);env.gain.exponentialRampToValueAtTime(.0001,start+.255);
+        osc.connect(env).connect(ctx.destination);osc.start(start);osc.stop(start+.27);
+      }
+      timer=setTimeout(()=>{if(id!==serial)return;stop();notice.textContent='若没听见，请检查设备静音、投影音频输出或浏览器权限。';},820);
+    }catch{fail();}
+  }
+  function finish(){
+    stop();if(view.open)view.close();document.body.classList.remove('checking');
+    if(owned&&document.fullscreenElement===document.documentElement){try{document.exitFullscreen().catch(()=>{})}catch{}}
+    owned=false;el('check').focus({preventScroll:true});
+  }
+  el('check').onclick=()=>{if(view.open)return;notice.textContent=note;measure();full.hidden=!document.fullscreenEnabled;document.body.classList.add('checking');view.showModal();view.scrollTop=0;};
+  full.onclick=async()=>{
+    try{
+      if(document.fullscreenElement){await document.exitFullscreen();owned=false;}
+      else{await document.documentElement.requestFullscreen();owned=true;if(!view.open)finish();}
+    }catch{el('screenSize').textContent='无法切换全屏，请用浏览器菜单操作。';}
+    if(view.open)view.scrollTop=0;
+  };
+  tone.onclick=play;el('dismiss').onclick=el('done').onclick=finish;
+  view.oncancel=e=>{e.preventDefault();finish()};
+  document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)owned=false;measure()});
+  window.addEventListener('resize',measure);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){stop();notice.textContent=note}});
+  window.addEventListener('pagehide',stop);
+})();
+</script>

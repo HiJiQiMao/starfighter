@@ -1,0 +1,752 @@
+/* Teaching desk. Keep the simulation visible around the briefing, never behind text. */
+#app #home #extras {gap:clamp(12px,2.1vw,40px)}
+#app #home #extras #teacherBtn {color:#ffda87}
+#app #home #extras #teacherBtn svg {color:inherit;stroke-width:1.8}
+#app[data-view=flight] #comfortBtn, #app [hidden] {display:none!important}
+#app button:focus-visible,#app input:focus-visible,#app select:focus-visible,#app summary:focus-visible,#app textarea:focus-visible,.fileKey:focus-within {outline:3px solid #ffe47a;outline-offset:2px}
+#app #modal:has(.academy) {background:linear-gradient(100deg,#000d22bb,#03162c88)}
+#app #modal #panel.academy {
+  --accent:#ffd17c; --ice:#9ceaff; --line:#a2d5ff30; --soft:#b9cfe1;
+  --cloudport:url("{art:cloudport.svg}");
+  display:flex; flex-direction:column; width:min(1100px,96vw); max-height:95vh;max-height:95dvh;
+  padding:clamp(15px,2.25vw,32px); padding-top:clamp(12px,2.4vh,24px); border:1px solid #7199ba70;
+  background:radial-gradient(ellipse at 90% -10%,#1e4465a0,transparent 46%),linear-gradient(118deg,#0e243bfa,#07162aff 65%);
+  color:white; font:clamp(14px,1.75vmin,18px)/1.5 var(--hud); overflow:hidden;letter-spacing:.01em;
+  box-shadow:inset 3px 0 var(--accent),0 16px 90px #0009; text-align:left;
+}
+#app #modal #panel.academy.compactDesk {width:min(625px,95vw)}
+#app #panel.academy #kicker {color:var(--accent);font:700 .72em/1.25 Arial,sans-serif;letter-spacing:.23em;margin:0 0 .25rem}
+#app #panel.academy #title {font:800 clamp(23px,3.5vh,36px)/1.25 var(--hud);letter-spacing:.06em;margin:0 2em .35em 0;outline:0; color:#fff; text-align:left}
+#app #panel.academy #body {overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#5a96bd #0a1b2c; margin:0 -6px; padding:4px 6px;touch-action:pan-y;user-select:text;flex:auto}
+#app #panel.academy #modalActions {margin-top:.85em;flex:0 0 auto;justify-content:flex-end;gap:.55em}
+#app #panel.academy #modalActions button {min-height:44px;font-size:1em;flex:0 1 9.5em;padding:.55em .8em;white-space:nowrap;min-width:0}
+#app #panel.academy #modalActions button.gold {flex-basis:13em}
+#app #panel.academy #closeBtn {right:1em;top:1em;min-width:38px;min-height:38px}
+#app #panel.academy button:disabled {opacity:.47;filter:saturate(.25);cursor:default}
+#app .desk {color:#dcecfb;line-height:1.55;overflow-wrap:anywhere}
+#app .desk * {box-sizing:border-box; min-width:0}
+#app .desk small {font-size:.91em;color:var(--soft);display:block;line-height:1.5}
+#app .desk p {font-size:.97em;line-height:1.65;margin:.6em 0;color:#cadeee;white-space:normal}
+#app .desk .deskRow,#app .desk .pilotNav,#app .desk .switchRow,#app .desk .deskTabs {display:flex;align-items:center;gap:.55em;flex-wrap:wrap;margin:.65em 0}
+#app .desk .pilotNav {margin:0 0 .85em; border-block:1px solid var(--line); padding:.5em 0}
+#app .desk .pilotNav>:first-child {margin-right:auto}
+#app .desk .pilotNav strong {color:var(--ice);letter-spacing:.06em}
+#app .desk .plainKey,#app .desk .deskTabs button,#app .desk .textKey,#app .desk .archives button {min-height:40px;display:inline-flex;align-items:center;justify-content:center;padding:.55em .9em;font:bold .96em/1.32 var(--hud);color:#e3f4ff;border:1px solid var(--line);background:#448ac021;border-radius:6px;cursor:pointer}
+#app .desk .textKey {padding-inline:0;border:0;color:var(--ice);background:transparent}
+#app .desk .fileKey {position:relative;overflow:hidden; align-self:end}
+#app .desk .fileKey input {position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0;padding:0}
+#app .desk :is(.plainKey,.archives button,.deskTabs button,.deskRows button,.presetGrid button):not(:disabled):hover {background-color:#418fbe45;border-color:#82d3ffad}
+#app .desk .courseTitle {display:flex;align-items:center;gap:.65em;font:bold 1.15em/1.5 var(--hud);color:white;margin:0 0 .65em}
+#app .desk .courseTitle i {color:var(--accent);font:italic 800 1.05em/1 Arial;letter-spacing:.04em;padding-right:.7em;border-right:1px solid #ffcf6799}
+#app .desk .prepGrid {display:grid;grid-template-columns:1.9fr 1fr;gap:clamp(14px,2vw,28px)}
+#app .desk .presetGrid,#app .desk .deskRows,#app .desk .deskFields,#app .desk .orderGrid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65em;margin-bottom:1em}
+#app .desk .presetGrid button,#app .desk .deskRows button {position:relative;text-align:left;padding:.82em .9em;background:linear-gradient(110deg,#62a2d51c,#567bad09); border:1px solid var(--line); border-radius:7px;overflow:hidden;font:inherit;color:#f6fcff}
+#app #body .desk .presetGrid b,#app #body .desk .deskRows b {display:block;color:white;font-size:1.07em;font-weight:700}
+#app .desk .presetGrid small {margin:.16em 0 0;color:var(--soft)}
+#app .desk .presetGrid button[aria-pressed=true],#app .desk .deskTabs button[aria-pressed=true] {background:linear-gradient(105deg,#ffc6682b,#f3c9600a);color:var(--accent);border-color:#ffd17cbf;box-shadow:inset 3px 0 var(--accent)}
+#app #body .desk button[aria-pressed=true] :is(b,.taskIndex) {color:var(--accent)}
+#app .desk :is(.deskRows,.deskFields.duo,.orderGrid,.bankShelf) {grid-template-columns:repeat(2,minmax(0,1fr))}
+#app .desk .deskRows {margin-bottom:.75em}
+#app .desk .deskRows span {font-size:.89em;color:#a0bdd9}
+#app .desk .deskRows i {position:absolute;right:.9em;top:.9em;font-size:.88em;color:var(--ice);font-style:normal}
+#app .desk .deskFields {margin:0 0 .5em;align-items:end}
+#app .desk label {display:block;color:#dbefff;font-size:.97em;line-height:1.4;cursor:pointer}
+#app .desk :is(input:not([type=checkbox],[type=file],[type=range]),textarea,select) {display:block;color:#f6fbff;border:1px solid #6590b878;background:#071729;min-height:42px;width:100%;border-radius:5px;user-select:text;padding:.55em .7em;font:inherit;letter-spacing:normal;margin:.36em 0 0;resize:vertical;touch-action:auto}
+#app .desk .deskRow :is(input,select) {width:auto;flex:1;min-width:8.2em;margin:0}
+#app .desk input[type=checkbox] {width:1.2em;height:1.2em;flex:none;margin:0;accent-color:#ffd171;cursor:pointer}
+#app .desk .switch {display:flex;align-items:center;gap:.45em;min-height:40px;color:#e5f2ff;user-select:none}
+#app .desk .switchRow {column-gap:1.1em;margin:.25em 0 0}
+#app .desk .flightCard {display:flex;flex-direction:column;align-items:stretch;position:relative;isolation:isolate;background:#08172b;border-radius:9px;padding:1.16em;border:1px solid var(--line);overflow:hidden}
+#app .desk .deskHint {margin-top:auto;font-size:.84em;color:#afc4da}
+#app .desk .courseStats {display:flex;flex-wrap:wrap;gap:.65em;margin:.78em 0 .3em}
+#app .desk .courseStats>div {flex:1 1 6.8em;background:#5884ad1a;padding:.6em .8em;border-left:2px solid #63b9dd9c}
+#app #body .desk .courseStats b {display:block;color:white;font-size:1.25em;line-height:1.4;font-variant-numeric:tabular-nums}
+#deskError:not(:empty),#deskMessage:not(:empty),#planFields:not(:empty),#rosterStats:not(:empty) {margin-top:.65em;color:#8ff5de;padding:.6em .8em;background:#5bd4de11;line-height:1.55}
+#deskError:not(:empty){color:#ffcf9b;background:#d85d232c}
+#app .desk .editSplit,#app .desk .classResult {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:1.6em}
+#app .desk .editSplit>section+section {border-left:1px solid var(--line);padding-left:1.6em}
+#app .desk #groupPreview>div,#app .desk .archives>div,.revisionList p {padding:.65em 0;border-bottom:1px solid var(--line)}
+#app .desk .archives>div {display:flex;gap:.45em}
+#app .desk .archives button:first-child {display:block;flex:1;text-align:left}
+#app .desk details {border-block-end:1px solid var(--line);padding:.7em 0;margin:0;background:none}
+#app .desk details.itemRow {padding:0}
+#app .desk .itemRow summary {display:list-item;padding:.68em .2em;min-height:44px;overflow-wrap:anywhere}
+#app .desk .itemRow[open] summary {color:#ffe2a6}
+#app .desk summary {color:var(--ice);font:600 1em/1.55 var(--hud);cursor:pointer}
+#app .desk .classTable,#app .desk #groupPreview,#app .desk .revisionList,#app .desk .archives {overflow:auto;max-height:36vh;scrollbar-width:thin;margin:.4em 0;touch-action:pan-x pan-y}
+#app .desk table {border-collapse:collapse;width:100%;font-size:.97em;text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+#app .desk :is(th,td) {padding:.7em .72em;border-bottom:1px solid var(--line)}
+#app .desk th {color:var(--ice);position:sticky;top:0;background:#10283f;z-index:1}
+#app .desk tr:nth-child(2n) {background:#5594bb10}
+#app .desk .goalRail {background:#143a54;height:6px;border-radius:4px;overflow:hidden;margin:.48em 0 .67em}
+#app .desk .goalRail i {display:block;height:100%;background:linear-gradient(90deg,#20beb7,#a5ffed)}
+#app .desk .lessonGoal span {color:var(--ice);margin-left:.8em}
+#app .desk .resultHero {display:flex;gap:.5em;align-items:center;background:radial-gradient(ellipse at 15% 50%,#265b82,transparent 66%);padding:.5em;min-height:95px}
+#app .desk .resultHero img {height:clamp(80px,12vh,160px);max-width:49%;object-fit:contain}
+#app .desk .teamResults,#app .desk .traceAnswers {display:grid;grid-template-columns:1fr 1fr;gap:.55em;margin:1em 0}
+#app .desk .teamResults>div {position:relative;display:flex;align-items:center;gap:1em;isolation:isolate;background:#ffffff0a;padding:.75em}
+#app .desk .teamResults>div i {position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#326da385,#379bd427)}
+#app .desk .teamResults small {margin-left:auto}
+#app .desk .traceAnswers span {padding:.7em;border:1px solid var(--line)}
+#app .desk .traceAnswers .picked {border-color:var(--accent);background:#ffdb6e14}
+#app .desk .knob {display:grid;grid-template-columns:8.5em 1fr 3.6em;gap:.6em;align-items:center;min-height:50px;border-bottom:1px solid var(--line)}
+#app .desk .knob output {color:var(--accent);text-align:right}
+#app .desk input[type=range] {width:100%;accent-color:#ffcf78;cursor:pointer;margin:0}
+#app #teacherStrip {display:flex;gap:.45em;position:absolute;z-index:5;bottom:max(2.1vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);align-items:center;justify-content:center;color:white;font:600 clamp(14px,2vh,23px)/1.25 var(--hud);width:max-content;max-width:98vw;padding:.36em .5em;pointer-events:auto;white-space:nowrap;background:#031429ed;border:1px solid #8fbadd66;border-radius:11px}
+#app #teacherStrip button {min-height:44px;background:#2a4965;border-radius:6px;padding:.45em .86em;font-size:1em;white-space:nowrap}
+#app #teacherStrip button:hover {background:#395f82}
+#app #teacherStrip #deskAdvance {background:#ffcc66;color:#151b28}
+#app #deskLive {color:#ffde99;margin:0 .6em}
+#app.highContrast :is(#challenge,#side,#prompt,#matchTop,#midNote,#teamGuide,#hint,#status,#points,.side) {background:#000e1f!important;color:#fff!important;text-shadow:none!important}
+#app.highContrast #challenge :is(#roundLabel,#task,#feedback,.lock b),#app.highContrast .desk :is(small,p,label) {color:white!important}
+#app.highContrast :is(.lock button,.gate,.plainKey,.deskRows button,.presetGrid button) {border:2px solid #dceaff!important;opacity:1}
+#app.highContrast #panel {background:#030b17!important}
+#app.highContrast :is(.lock button:disabled,.lock button.no) {opacity:1;filter:none}
+#app.highContrast :is(.lock button.yes,.lock button.no):after {font-size:1em;color:#fff;content:'×'}
+#app.highContrast .lock button.yes:after {content:'✓'}
+@media (max-aspect-ratio:6/5) {
+  #app #home #extras {width:98%;justify-content:space-evenly;gap:0;font-size:clamp(11px,3vw,17px)}
+  #app #home #extras button {min-height:38px;gap:.28em;letter-spacing:0}
+  #app #home #extras svg {width:1.12em;height:1.12em}
+}
+@media (min-aspect-ratio:6/5) and (max-width:1150px) {
+  #app #home #extras {font-size:clamp(10px,1.33vw,16px);gap:1.1em;left:48%}
+  #app #home #extras button {gap:.33em}
+  #app #home #brand b,#app #home #brand i {display:none}
+  #app[data-view=home] #tools {gap:0;font-size:clamp(11px,1.4vw,16px)}
+}
+@media (min-aspect-ratio:6/5) and (max-width:720px) {
+  #app #home #extras {gap:1em;left:45%}
+  #app #home #extras svg {display:none}
+  #app #home #extras button {letter-spacing:0}
+  #app #home #brand strong {font-size:.92em}
+  #app #home #brand {gap:.4em}
+  #app[data-view=home] #tools #balance {padding-inline:.32em;min-width:0}
+}
+@media(max-width:780px) {
+  #app .desk .prepGrid,#app .desk .editSplit,#app .desk .classResult {grid-template-columns:minmax(0,1fr);gap:1em}
+  #app .desk .editSplit>section+section {border:0;border-top:1px solid var(--line);padding:1em 0 0}
+  #app .desk .courseStats>div {flex-basis:6em}
+  #app #modal #panel.academy {font-size:14px;padding:14px}
+  #app .desk .pilotNav {gap:.35em}
+  #app .desk .plainKey {padding-inline:.58em}
+  #app #panel.academy #modalActions button,#app #panel.academy #modalActions button.gold {flex:1;padding:.5em .24em;font-size:.96em}
+  #app .desk .deskTabs {gap:.4em}
+  #app .desk .deskTabs button {flex:1 1 auto;padding:.5em .3em}
+  #app .desk .teamResults {grid-template-columns:1fr}
+  #app #teacherStrip {font-size:13px;padding:4px;gap:4px}
+  #app #teacherStrip button {padding-inline:.65em}
+  #app #deskLive {margin-inline:.27em;font-size:.95em}
+}
+@media(max-width:550px) {
+  #app .desk .presetGrid {grid-template-columns:repeat(2,minmax(0,1fr));gap:.5em}
+  #app .desk .presetGrid button,#app .desk .deskRows button {padding:.55em .56em}
+  #app .desk .presetGrid small {font-size:.82em}
+  #app .desk .deskRows i {position:static;display:block}
+  #app .desk .pilotNav strong {width:100%}
+  #app .desk .switchRow {column-gap:.72em;row-gap:0}
+  #app .desk .switch {font-size:.9em}
+  #app .desk .knob {grid-template-columns:7.2em 1fr 3em;font-size:13px}
+  #app #teacherStrip {max-width:99vw;font-size:12px}
+  #app #teacherStrip button {padding-inline:.65em}
+  #app #deskLive {white-space:normal;max-width:8.5em}
+}
+@media(max-height:510px) {
+  #app #modal #panel.academy {padding:10px 14px;max-height:97vh}
+  #app #panel.academy #kicker {display:none}
+  #app #panel.academy #title {font-size:20px;margin-bottom:.2em}
+  #app #panel.academy #modalActions {margin-top:.26em}
+  #app #panel.academy #closeBtn {top:.33em;right:.5em}
+  #app #teacherStrip {bottom:1%;font-size:12px;padding:2px}
+  #app #teacherStrip button {min-height:36px}
+}
+@media(max-width:355px) {
+  #app #home #extras button {min-height:34px}
+  #app #home #extras svg {display:none}
+  #app #home #brand {gap:4px}
+  #app[data-view=home] #tools {gap:0;font-size:11px}
+  #app #panel.academy #modalActions button,#app #panel.academy #modalActions button.gold {font-size:12px}
+}
+@media(prefers-reduced-motion:reduce) {#app .desk *,#app #teacherStrip * {transition:none;animation:none}}
+#app #modal[data-screen]:has(#panel.academy) {padding:0;place-items:center}
+#app[data-panel]:not([data-panel='']) #teacherStrip {display:none}
+#app .desk .courseStats b {overflow-wrap:normal}
+#app .campaignNote {padding:.68em .85em;background:linear-gradient(90deg,#d998351f,#668fc512);border-left:2px solid #f8bc5f;color:#ffe4a4;line-height:1.6;margin:.6em 0}
+#app .campaignNote small {display:block;color:#e0eeff}
+#app .titleRack {display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:.6em}
+#app .titleRack button {padding:.6em .8em;background:#659cc519;border:1px solid #829fc344;border-radius:7px;text-align:left}
+#app .titleRack button[aria-pressed=true] {background:linear-gradient(105deg,#9b693143,#18507930);border-color:#ffd67b}
+#app .titleRack button small {margin-top:.28em}
+#app #medalNotice {display:block;color:#ffdf8b;margin-top:.44em}
+#app #routeFork {margin-top:1em}
+#app #home #brand b {max-width:8.5em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:550px) {#app #modal[data-screen^='0'] .desk>.presetGrid {grid-template-columns:repeat(3,minmax(0,1fr))}}
+#app .readerOnly {position:absolute;overflow:hidden;clip-path:inset(50%);width:1px;height:1px;pointer-events:none;white-space:nowrap}
+#app .desk .honorGoals {display:flex;gap:.6em 2em;flex-wrap:wrap;align-items:center;margin-top:.7em;color:#b3c4da;font-size:.96em}
+#app .desk .honorGoals .earned {color:#ffe0a4}
+#app .desk .sortieStars {display:block;color:#ffd272;letter-spacing:.13em;line-height:1.18;font-size:1.85em;margin-bottom:.15em}
+#app .desk .classResult .resultHero>div {line-height:1.5}
+#app .desk .teamResults>div {gap:.55em}
+#app #teacherStrip #deskRepair {color:#87ffdf;background:#074a49}
+#app #teacherStrip button,.academy button {touch-action:manipulation}
+#app #home #extras button {min-height:42px}
+#app #panel.academy #closeBtn {min-height:42px;min-width:42px}
+#app .desk :is(.plainKey,.deskTabs button,.textKey,.archives button,.titleRack button),#app #teacherStrip button {min-height:42px}
+#app #teacherStrip :is(#deskRepair,#deskAdd) {min-width:44px}
+#app #teacherStrip:has(#deskRepair:not([hidden])) #deskLive {max-width:7em;overflow-wrap:anywhere;white-space:normal}
+@media(max-width:390px) {
+  #app #teacherStrip:has(#deskRepair:not([hidden])) #deskLive {display:none}
+  #app #teacherStrip:has(#deskAdvance:not([hidden])) #deskLive {max-width:6em}
+  #app #teacherStrip button {padding-inline:.57em}
+  #app .desk .teamResults>div {font-size:.94em;gap:.4em}
+}
+@media(max-height:490px) {
+  #app #home #extras button {min-height:38px}
+}
+@media(max-height:510px){
+  #app #home #extras button {min-height:42px}
+}
+#app #replayStrip {position:absolute;z-index:6;display:flex;gap:.46em;align-items:center;bottom:max(2vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:.28em .48em;background:#061831ea;border-radius:10px;border:1px solid #aecde668;font:600 clamp(13px,1.9vh,21px)/1.4 var(--hud);white-space:nowrap;max-width:98vw;pointer-events:auto}
+#app #replayStrip button {height:3em;min-width:44px;min-height:42px;padding-inline:.7em;background:#234360;border-radius:6px}
+#app #replayTime {color:#ffe09a;min-width:7.5em;font-variant-numeric:tabular-nums;line-height:1.2}
+#app #replayStrip #replayStop {color:#151d25;background:#ffd376}
+#app.replaying :is(#hint,#skill),#app[data-panel]:not([data-panel='']) #replayStrip {display:none}
+#app #body #replayFlight {margin:.46em 0;min-height:44px;color:#a7f4ff;border:1px solid #9ce5ff66;padding:.55em .8em;background:#1944658c}
+#app #body #replayMessage {display:inline-block;margin-inline:.5em}
+@media(max-width:850px){#app.replaying #stats {bottom:calc(3vh + 54px)} #app #replayStrip {font-size:12px}}
+
+/* Shared game settings. Keep direct access to timing at each setup screen. */
+#app .settingsLabel,#app .musicLabel {display:none}
+#app #tools #musicBtn[aria-pressed=true] {color:#ffd36b;background:linear-gradient(140deg,#ffb73538,#ff7f1d1c);border-color:#ffd36b88;box-shadow:0 0 14px #ff9f3c55}
+@media(min-width:760px) and (min-height:465px) {
+  #app[data-view=home] #tools #comfortBtn {width:auto;display:flex;align-items:center;gap:.28em;padding:0 .45em;border:1px solid #bee9ff30;border-radius:.48em;background:#071c3277}
+  #app[data-view=home] #tools #musicBtn {width:auto;display:flex;align-items:center;gap:.28em;padding:0 .45em;border:1px solid #bee9ff30;border-radius:.48em;background:#071c3277}
+  #app .settingsLabel,#app .musicLabel {display:inline;font:600 .9em/1 var(--hud)}
+}
+#app .desk .timeLink,#app #body .paceLink {display:flex;align-items:center;gap:.8em;min-height:42px;line-height:1.45;color:#acecff;border:1px solid #6dabc05c;border-radius:6px;padding:.5em .85em;background:#113451ba;cursor:pointer;font-size:.96em}
+#app .desk .timeLink {width:100%;text-align:left;flex-wrap:wrap;row-gap:.2em;margin:.62em 0 .25em;color:white}
+#app .desk .timeLink b {color:var(--accent);white-space:nowrap}
+#app .desk .timeLink i {margin-left:auto;font-style:normal;color:var(--ice);white-space:nowrap}
+#app .timeLink span {color:#c8ddec;font-size:.97em}
+#app #body .timerField {display:flex;align-items:center;gap:.65em;margin:.65em 0;min-width:0}
+#app #body .timerField .field {margin:0;flex:1;min-width:0}
+#app #body .timerField .field select {min-width:4.5em;width:auto}
+#app #body .timerField .paceLink {white-space:nowrap;flex:none}
+#app .desk .timeLink:hover,#app #body .paceLink:hover {border-color:#99ddff;background-color:#245172}
+#app .desk.controlsGrid {display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(24px,3.6vw,48px)}
+#app #panel.settingsDesk #body {padding-top:1.05em;margin-top:.45em;border-top:1px solid var(--line)}
+#app .desk.controlsGrid .avSection {border-left:1px solid var(--line);padding-left:clamp(22px,3vw,36px)}
+#app .desk .modeSelector {display:grid;grid-template-columns:.95fr .95fr .95fr 1.3fr;gap:3px;background:#020f20b3;border:1px solid #84b7d842;padding:4px;border-radius:9px}
+#app .desk .modeSelector button {font:700 1em/1.25 var(--hud);border-radius:6px;min-height:40px;border:none;padding:.45em .2em;color:#bcd5eb;background:none}
+#app .desk .modeSelector button:hover {color:white;background:#274a67}
+#app .desk .modeSelector button[aria-pressed=true] {background:linear-gradient(130deg,#ffe19b,#ffbe51);color:#1c2534;box-shadow:0 2px 9px #020918b3}
+#app .desk .paceRail {display:flex;gap:.7em;align-items:center;color:#b9ddee;font-size:.9em;letter-spacing:.05em;margin:1.2em .2em}
+#app .desk .paceRail i {display:block;height:1px;flex:1;background:#5999bd;position:relative}
+#app .desk .paceRail i::after {content:'';position:absolute;right:0;top:-2px;width:5px;height:5px;border-top:1px solid #a1e7ff;border-right:1px solid #a1e7ff;transform:rotate(45deg)}
+#app .desk .timeFields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7em 1.05em;align-items:end}
+#app .desk .paceField {display:block;cursor:text}
+#app .desk .seconds {position:relative;display:block}
+#app #paceEditor .seconds input {font-size:1.18em;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.03em;line-height:1.25;padding:.48em 2.3em .48em .65em;margin-top:.35em}
+#app #paceEditor input:disabled {opacity:.46}
+#app #paceEditor input[aria-invalid=true] {border-color:#ff997b}
+#app .desk .seconds i {position:absolute;right:.8em;top:50%;transform:translateY(-50%);color:var(--soft);font-style:normal;pointer-events:none}
+#app .desk .manualRow>span:first-child::after {content:' · 手动';color:var(--accent)}
+#app .desk .paceNote {align-self:center;color:var(--soft);padding-top:1.3em;line-height:1.65;font-size:.93em}
+#app .desk .paceReadout {color:#d4f5ff;background:linear-gradient(100deg,#367caf38,#1c548519);padding:.8em .94em;border-left:3px solid #8dd9ff;line-height:1.65;margin-top:.7em}
+#app .desk .paceOptions,#app .desk .paceActions {display:flex;flex-wrap:wrap;column-gap:1.15em;align-items:center;margin:.6em 0}
+#app .desk .paceActions:empty {display:none}
+#app .desk .scopeInfo {font-size:.89em}
+#app #mixStatus:not(:empty) {color:var(--accent);margin-top:.45em;font-size:.92em}
+#app .settingsDesk .desk .displayControls {margin-bottom:1.05em}
+#app .settingsDesk .desk .pilotNav {margin-bottom:.18em}
+#app .settingsDesk .desk .switchRow {margin:.48em 0 .35em}
+#app .settingsDesk .desk .knob {min-height:46px}
+#app .desk .courseTitle .sectionJump {display:none}
+@media(max-width:880px) {
+  #app .desk .courseTitle .sectionJump {display:inline-flex;margin-left:auto;font-size:.83em;white-space:nowrap}
+  #app .desk.controlsGrid {display:flex;flex-direction:column;gap:1.1em}
+  #app #modal #panel.settingsDesk {max-width:620px}
+  #app .desk.controlsGrid .avSection {border-left:none;padding-left:0;border-top:1px solid var(--line);padding-top:1em}
+}
+@media(max-width:570px) {
+  #app .desk .timeLink {display:grid;grid-template-columns:1fr auto}
+  #app .desk .timeLink span {grid-column:1/-1;grid-row:2}
+  #app .desk .timeLink i {grid-column:2;grid-row:1}
+  #app .desk .paceRail {gap:.5em}
+  #app .desk .timeFields {gap:.65em}
+  #app .desk .paceNote {font-size:.85em}
+  #app #modal #panel.settingsDesk #modalActions button {padding:.55em .15em;flex:1 1 0;font-size:.93em}
+  #app #modal #panel.settingsDesk #modalActions button:nth-child(2) {flex-grow:1.4}
+  #app .desk .modeSelector button {font-size:.95em}
+  #app #body .timerField {gap:.42em;flex-wrap:wrap}
+  #app #body .timerField .field {flex-basis:10em}
+  #app #body .timerField .paceLink {font-size:.86em;padding-inline:.55em}
+}
+
+/* Keep the field, cursor, and dialog anchored while the value is incomplete. */
+#app .desk .paceField>small {float:right;font-size:.84em;line-height:1.8;font-weight:400;font-variant-numeric:tabular-nums;color:var(--soft)}
+#app .desk .paceStatus {display:grid;margin-top:.7em;min-height:4.45em;border-left:3px solid #8dd9ff;background:linear-gradient(100deg,#367caf38,#1c548519)}
+#app .desk .paceStatus :is(#paceError,.paceReadout) {grid-area:1/1;line-height:1.5;align-self:center;margin:0;padding:.65em .94em;background:transparent;border:none;font-size:.96em;overflow-wrap:anywhere}
+#app .desk .paceStatus #paceError {color:#ffda98}
+#app .desk .paceStatus:has(#paceError:not(:empty)) {border-color:var(--accent)}
+#app .desk .paceStatus:has(#paceError:not(:empty)) .paceReadout {visibility:hidden}
+#app .settingsDesk #body {scrollbar-gutter:stable;overflow-anchor:none}
+#app .desk [data-rule][aria-invalid=true] {border-color:#ff997b}
+@media(max-width:1060px) {#app .desk .paceStatus {min-height:5.9em}}
+@media(max-width:530px) {#app .desk .paceField>small {float:none;display:block;line-height:1.25}}
+@media(max-width:420px) {#app .desk .paceStatus {min-height:7.35em}}
+/* Cloudport briefing. The roster and timing share one line of sight with the plan. */
+#app #modal[data-screen=briefing] #panel.academy {
+  width:min(1210px,96vw);font-size:clamp(14px,min(1.15vw,1.96vh),19px);height:min(95dvh,46.2em);padding-block:clamp(14px,2.18vh,24px);
+  background:radial-gradient(ellipse at 88% 0,#21527877,transparent 52%),linear-gradient(115deg,#0f283f,#081b31 52%,#041527);
+  box-shadow:inset 0 2px #93ddff51,0 16px 90px #0008;border-color:#94d1f24d;border-radius:12px;
+}
+#app #modal[data-screen=briefing] #body {scrollbar-gutter:stable;overflow-anchor:none;margin-top:.42em;border-top:1px solid var(--line);padding-top:1em}
+#app #modal[data-screen=briefing] .setupNav {margin-bottom:.7em;padding-block:.36em}
+#app #modal[data-screen=briefing] #modalActions {margin-top:.55em;flex-wrap:nowrap}
+#app #modal[data-screen=briefing] #modalActions .gold {font-weight:800;letter-spacing:.12em}
+#app .desk .prepGrid {grid-template-columns:minmax(0,1.78fr) minmax(19.9em,1fr);gap:1.5em}
+#app .desk .prepGrid>section {align-self:start}
+#app .desk .prepGrid .courseTitle {margin-bottom:.48em;font-size:1.13em}
+#app .desk .prepGrid .presetGrid {margin-bottom:.95em}
+#app .desk .prepGrid .presetGrid button {--badge:#8ce9ff;display:grid;align-items:center;justify-content:start;grid-template-columns:2.1em 1fr;gap:.22em .48em;padding:.74em .8em;background:linear-gradient(117deg,#5689b331,#345c7e1c);border:1px solid #8cbfe142}
+#app .desk .prepGrid .presetGrid [data-template=race] {--badge:#ffaf75}
+#app .desk .prepGrid .presetGrid [data-template=raid] {--badge:#d9baff}
+#app .desk .prepGrid .presetGrid [data-template=review] {--badge:#77e6ce}
+#app .desk .prepGrid .presetGrid [data-template=teach] {--badge:#a2bdff}
+#app .desk .prepGrid .presetGrid [data-template=quest] {--badge:#ffdf92}
+#app .desk .prepGrid .presetGrid button:hover {border-color:var(--badge);background-color:#39648959}
+#app .desk .missionIcon {fill:none;stroke:currentColor;width:1.94em;height:1.94em;color:var(--badge)}
+#app .desk .prepGrid .presetGrid small {grid-column:1/-1;font-size:.9em;line-height:1.38;margin:0;color:#c2d7e8}
+#app .desk .prepGrid .presetGrid [aria-pressed=true] {--badge:#ffda90;border-color:#ffcf73;background:linear-gradient(110deg,#ffb93a30,#ffca6310);box-shadow:inset 3px 0 var(--accent)}
+#app .desk .prepGrid .presetGrid [aria-pressed=true]::after {content:'';position:absolute;top:.86em;right:.85em;width:.58em;height:.3em;border-left:.16em solid var(--accent);border-bottom:.16em solid var(--accent);transform:rotate(-45deg)}
+#app .desk .prepGrid .deskRows button {padding:.66em .84em}
+#app .desk .prepGrid .deskRows i {top:.77em}
+#app .desk .prepGrid .switchRow {column-gap:1.15em}
+#app .desk .topPlan input {font-variant-numeric:tabular-nums}
+#app .desk .prepGrid .flightCard {background:linear-gradient(147deg,#123452,#091d33 65%);padding:1.04em;gap:0;box-shadow:inset 0 0 0 1px #c1f0ff07}
+#app .desk .flightGraphic {
+  position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;
+  background:#23466d var(--cloudport) center 50% / cover no-repeat;
+  min-height:9.5em;flex:auto;margin:-1.04em -1.04em .32em;padding:.85em 1.04em .68em;
+}
+#app .desk .flightGraphic::before {content:'';position:absolute;inset:0;background:linear-gradient(0deg,#0d2945 0%,#0c2541d6 14%,transparent 58%),linear-gradient(60deg,#08233b99,transparent 62%);z-index:-1}
+#app .desk .flightGraphic img {position:absolute;width:86%;height:131%;top:-18%;right:-4%;object-fit:contain;filter:drop-shadow(-1px 5px 3px #05183066);z-index:-1;pointer-events:none}
+#app .desk .motherShip img {width:84%;height:119%;top:-19%;right:-9%;transform:rotate(-6deg)}
+#app .desk .flightGraphic span {position:absolute;top:.85em;left:1.2em;font:bold .76em/1.4 var(--hud);letter-spacing:.09em;color:#fff;padding:.32em .68em;background:#0a233ee6;border-radius:4px;border:1px solid #d0feff54}
+#app .desk .flightGraphic h3 {font:800 1.44em/1.4 var(--hud);color:white;text-shadow:0 2px 7px #01182c,0 0 10px #01182c;letter-spacing:.1em;margin:0}
+#app .desk .flightCard #briefGoal {color:#ffda8c;line-height:1.42;text-shadow:0 1px 5px #001125}
+#app .desk .flightCard #planNotes {font-size:.91em;margin:.55em 0 0;line-height:1.5;min-height:3em}
+#app .desk .flightCard .deskRow {margin:0;padding-top:.52em}
+#app .desk .flightCard .deskRow button {flex:1}
+#app .desk .flightCard .courseStats {margin:.1em 0 .48em;display:grid;grid-template-columns:1fr 1.16fr}
+#app .desk .flightCard .courseStats>div {border:0;border-left:2px solid #73dfff;background:linear-gradient(90deg,#64c8ff1a,#64c8ff06);padding:.33em .72em}
+#app #body .desk .flightCard .courseStats b {font-size:1.32em;letter-spacing:.01em;overflow-wrap:anywhere}
+#app .desk .planBudget {padding:.24em 0 .6em;border-block:1px solid #95ccec36}
+#app .desk .planBudget>div {display:flex;align-items:center;justify-content:space-between;gap:.44em}
+#app .desk .planBudget [data-budget] {font-variant-numeric:tabular-nums;white-space:nowrap;flex:1;padding-inline:.24em;color:#c6edff}
+#app .desk .planBudget [aria-pressed=true] {background:#ffda85;color:#0b1e32;border-color:#ffe9b4}
+#app .desk #budgetHint {font-size:.88em;color:#ade4ef;margin-top:.55em}
+#app #panel.academy #undoBudget {min-height:35px;padding-block:.32em}
+#app #panel.academy #undoBudget:disabled {visibility:hidden}
+#app #modal[data-screen=rules] #deskError {min-height:3.6em;margin:.4em 0 0;padding:.6em .8em}
+#app #panel.academy .planError {display:grid;align-items:center;line-height:1.45;font-size:.95em;height:3.15em;flex:none;overflow:auto;overflow-wrap:anywhere;scrollbar-width:thin}
+#app .planError :is(#deskMessage,#deskError) {margin:0;padding:.1em .5em;border-left:2px solid currentColor;line-height:1.45;background:none;grid-area:1/1}
+#app .planError #deskMessage {color:var(--ice)}
+#app .planError #deskError:not(:empty) {color:#ffdc9b;background:#964d1a35}
+#app .planError #deskError:not(:empty)+#deskMessage {display:none}
+#app #modal .settingsDesk #mixStatus {font-size:.92em;min-height:1.55em;margin-top:.42em}
+@media(min-width:781px) {
+  #app #modal[data-screen=briefing] .setupNav #quickBudget {display:none}
+  #app #modal[data-screen=briefing] .setupNav {position:absolute;left:17.8em;right:5em;top:clamp(12px,2.1vh,23px);border:none;padding:0;min-height:3.1em;flex-wrap:nowrap}
+  #app #modal[data-screen=briefing] .setupNav button {white-space:nowrap;flex:none}
+  #app #modal[data-screen=briefing] .setupNav strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #app #modal[data-screen=briefing] #panel.academy {display:grid;grid-template-columns:minmax(0,1fr) min(54%,33em);grid-template-rows:auto auto minmax(0,1fr) auto}
+  #app #modal[data-screen=briefing] #kicker {grid-area:1/1/2/-1}
+  #app #modal[data-screen=briefing] #title {grid-area:2/1/3/-1}
+  #app #modal[data-screen=briefing] #body {grid-area:3/1/4/-1}
+  #app #modal[data-screen=briefing] .planError {grid-area:4/1/5/2;align-self:center;margin:.5em .8em 0 0}
+  #app #modal[data-screen=briefing] #modalActions {grid-area:4/2/5/3;align-self:center}
+}
+@media(min-width:781px) and (max-width:985px) {
+  #app .desk .prepGrid {grid-template-columns:minmax(0,1.53fr) minmax(17em,1fr);gap:.9em}
+  #app .desk .planBudget>div {gap:.25em}
+  #app .desk .planBudget [data-budget] {font-size:.86em}
+  #app .desk .prepGrid .deskRows i {position:static;display:block}
+  #app .desk .prepGrid .presetGrid button {padding:.52em .45em;font-size:.94em;grid-template-columns:1.65em 1fr;gap:.35em}
+  #app .desk .missionIcon {width:1.55em;height:1.55em}
+  #app .desk .prepGrid .presetGrid [aria-pressed=true]::after {right:.44em}
+  #app .desk .prepGrid .switchRow {column-gap:.68em}
+  #app .desk .prepGrid .switch {font-size:.89em}
+  #app #modal[data-screen=briefing] .setupNav {left:15em}
+  #app #modal[data-screen=briefing] .setupNav button {padding-inline:.53em}
+}
+@media(min-width:781px) and (max-height:760px) {
+  #app #modal[data-screen=briefing] #panel.academy {height:min(95dvh,45.88em)}
+  #app #modal[data-screen=briefing] .desk .prepGrid .flightGraphic {min-height:8em}
+  #app #modal[data-screen=briefing] #body {padding-top:.68em}
+  #app #modal[data-screen=briefing] .presetGrid button {padding-block:.58em}
+  #app #modal[data-screen=briefing] .desk .courseTitle {margin-bottom:.42em}
+}
+@media(min-width:781px) and (max-height:660px) {
+  #app #modal[data-screen=briefing] #panel.academy {height:97dvh;max-height:97dvh;padding-block:9px}
+  #app #modal[data-screen=briefing] #kicker {display:none}
+  #app #modal[data-screen=briefing] #title {line-height:1.65;margin-bottom:0}
+  #app #modal[data-screen=briefing] .setupNav {top:6px}
+  #app #modal[data-screen=briefing] #closeBtn {top:6px}
+  #app #modal[data-screen=briefing] .presetGrid button {padding-block:.38em}
+  #app #modal[data-screen=briefing] .desk .courseTitle {margin-bottom:.24em}
+  #app #modal[data-screen=briefing] .desk .timeLink {margin:.28em 0 0}
+  #app #modal[data-screen=briefing] .desk .prepGrid .deskRows button {padding-block:.4em}
+  #app #modal[data-screen=briefing] .desk .prepGrid :is(.presetGrid,.deskRows) {margin-bottom:.48em}
+  #app #modal[data-screen=briefing] .desk .prepGrid .flightGraphic {min-height:7em}
+}
+@media(max-width:780px) {
+  #app #modal[data-screen=briefing] #panel.academy {height:95dvh}
+  #app .desk .prepGrid .switchRow {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.15em .5em}
+  #app .desk .prepGrid {grid-template-columns:minmax(0,1fr);gap:.78em}
+  #app #modal[data-screen=briefing] .setupNav {border:0;margin-bottom:.4em;padding:0}
+  #app #modal[data-screen=briefing] #body {margin-top:0;padding-top:.55em}
+  #app .desk .flightGraphic {min-height:10em}
+  #app #modal[data-screen=briefing] #modalActions {margin-top:.2em}
+  #app #panel.academy .planError {height:3.1em}
+}
+@media(max-width:555px) {
+  #app .desk .prepGrid .presetGrid button {padding:.62em .49em;grid-template-columns:1.6em 1fr;gap:.34em}
+  #app .desk .missionIcon {width:1.58em;height:1.58em}
+  #app .desk .prepGrid .presetGrid small {font-size:.82em}
+  #app .desk .prepGrid .deskRows button {padding:.54em .55em}
+  #app .desk .setupNav strong {display:none}
+  #app .desk .setupNav button {font-size:.91em;padding-inline:.55em}
+  #app .desk #quickBudget {color:var(--accent)}
+  #app .desk .pilotNav.setupNav {gap:.34em}
+  #app .desk .pilotNav.setupNav button {white-space:nowrap;padding-inline:.44em}
+}
+@media(max-width:370px){#app .desk .planBudget>div {gap:.2em}#app .desk .planBudget [data-budget] {font-size:.83em}}
+/* Live lesson. One call sign, one queue and a large shared surface for answers. */
+#app.inLesson #battle {--left:#8ff1ff;--trim:#92e8f9;--ink:#081f36;--edge:#91c3dc5e;--gold:#ffdb8c;--rim:clamp(12px,1.9vh,24px)}
+#app.inLesson #matchTop,#app.inLesson .side,#app.inLesson #onDeck {top:var(--rim);font-variant-numeric:tabular-nums;border:1px solid var(--edge);border-radius:.5em;background:linear-gradient(120deg,#112f4de6,#03152aed);box-shadow:0 2px 10px #01112634;text-shadow:none;clip-path:none;filter:none}
+#app.inLesson #matchTop {line-height:1.3;min-width:14em;padding:.47em 1.42em;gap:.15em}
+#app.inLesson #matchTop:after {display:none}
+#app.inLesson #matchMode {font-size:1.18em;font-style:normal;letter-spacing:.07em}
+#app.inLesson #matchMode:focus {outline:0}
+#app.inLesson #matchRound {font-size:.94em}
+#app.inLesson .side {left:var(--rim);width:max-content;min-width:13em;max-width:29vw;gap:.28em .78em;padding:.52em .82em;border-left:3px solid var(--trim);align-items:center}
+#app.inLesson .side span {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#app.inLesson .side small {font-size:.83em;line-height:1.3;color:#dfedff}
+#app.inLesson .side .life {height:.23em;background:#bedfff32;mask:none;transform:none;border-radius:.3em}
+#app.inLesson #onDeck {position:absolute;right:calc(var(--rim) + 64px);display:flex;align-items:end;flex-direction:column;gap:.12em;padding:.48em .87em;border-right:3px solid var(--gold);max-width:25vw;min-width:9.6em;text-align:right;line-height:1.35}
+#app.inLesson #onDeck small {color:var(--gold);letter-spacing:.16em;font-weight:700;font-size:.8em}
+#app.inLesson #nextName {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;width:100%;font-size:1.14em;line-height:1.26;overflow-wrap:anywhere;text-wrap:balance}
+#app.inLesson #briefTurn {display:flex;gap:1.28em;align-items:center;position:absolute;top:48%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:min(84%,39em);min-width:min(23em,88vw);padding:1.06em 2em 1.06em 1.32em;border-radius:1em;background:linear-gradient(117deg,#113c5af7,#031b32ec 54%,#06152af0);border:1px solid #97eaff82;box-shadow:0 9px 45px #00142c55,inset 0 1px #c0f5ff40;line-height:1.3}
+#app.inLesson #briefTurn>div+div {display:grid;min-width:0;gap:.24em}
+#app.inLesson #turnCall {color:var(--gold);font-size:.96em;letter-spacing:.1em}
+#app.inLesson #turnName {color:#fff;font-size:2.12em;font-weight:800;line-height:1.23;overflow-wrap:anywhere;max-height:3.69em;overflow:auto;touch-action:pan-y;pointer-events:auto}
+#app.inLesson #turnGoal {color:#c1edff;font-size:1.06em}
+#app.inLesson #turnDial {display:grid;place-items:center;width:5em;height:5em;border-radius:50%;background:conic-gradient(var(--trim) var(--arc,1turn),#6989a750 0);flex:none;box-shadow:0 0 0 .35em #87efff0f;border:1px solid #93eeff5e}
+#app.inLesson #turnCount {display:grid;place-items:center;width:92%;height:92%;border-radius:50%;background:#092038;color:white;font:800 2.18em/1 var(--hud);font-variant-numeric:tabular-nums}
+#app.inLesson #challenge {
+  --rail:#9be7fc;top:47%;width:min(76vw,1050px);max-height:min(68vh,calc(94vh - 192px));padding:0 1.12em 1.04em;
+  color:#fff;background:linear-gradient(125deg,#0d304af7,#061931f7 66%,#051628f7);border:1px solid #9ddcfa87;
+  border-radius:.88em;box-shadow:0 .65em 2.5em #00152e66,inset 0 2px #a5f4ff59;touch-action:pan-y;
+  scrollbar-color:#85bed9 #092138;overscroll-behavior:contain;scroll-padding-block:3em 6px;text-shadow:none;
+}
+#app.inLesson #challenge:focus-visible {outline:3px solid #ffeaa6;outline-offset:2px}
+#app.inLesson #challenge #roundLabel {position:sticky;top:0;z-index:3;width:max-content;max-width:100%;margin:auto;clip-path:none;padding:.3em 1.32em;background:linear-gradient(115deg,#2c5977,#173d5a);border-radius:0 0 .57em .57em;box-shadow:inset 0 -1px #abdcfe45;color:#ffe3a6;font-size:1.04em;line-height:1.38;font-variant-numeric:tabular-nums;letter-spacing:.045em;overflow-wrap:anywhere}
+#app.inLesson #challenge #task {padding:.45em .7em .52em;line-height:1.39;letter-spacing:.02em;font-size:clamp(22px,4.28vmin,48px);background:none;white-space:pre-wrap;text-shadow:none;font-weight:800}
+#app.inLesson #challenge .timebar {width:100%;height:.25em;margin:0 auto .65em;background:#8ac6ed34;border-radius:1em}
+#app.inLesson #challenge .timebar i {transition:none;transform-origin:left center}
+#app.inLesson #challenge .lock {max-width:none;min-width:0;padding:0}
+#app.inLesson #challenge .lock b {background:none;padding:0 .36em;white-space:normal;overflow-wrap:anywhere;color:var(--rail);font-weight:700;font-size:1.12em;letter-spacing:.045em;line-height:1.4}
+#app.inLesson #challenge .lock>div {margin-top:.66em;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.68em}
+#app.inLesson #challenge .lock button {
+  display:flex;align-items:center;justify-content:flex-start;gap:.72em;line-height:1.36;overflow-wrap:anywhere;position:relative;
+  border:1px solid #7fb1da9c;border-radius:.42em;clip-path:none;min-height:max(46px,2.65em);padding:.5em .71em;
+  font-size:clamp(18px,3.08vmin,35px);background:linear-gradient(105deg,#255077,#17395b 90%);box-shadow:inset 0 -3px #041b3244;letter-spacing:.02em;text-align:left;
+}
+#app.inLesson #challenge .lock button span {min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+#app.inLesson #challenge .lock button kbd {display:grid;place-items:center;flex:none;width:1.8em;height:1.8em;margin:0;padding:0;border-radius:.35em;background:#b1e8ff;color:#0b253b;font-size:.85em;transform:none}
+#app.inLesson #challenge .lock button:not(:disabled):hover {border-color:#a0f3ff;background:linear-gradient(100deg,#315f89,#1b4f71);filter:none}
+#app.inLesson #challenge .lock button:not(:disabled):active {background:#336994}
+#app.inLesson #challenge .lock button:disabled {background:#132e49;color:#d5e6f5;opacity:1}
+#app.inLesson #challenge .lock button:disabled kbd {background:#99bad5}
+#app.inLesson #challenge .lock button.chosen {border-color:#ffda80;background:#61451c;color:#fff}
+#app.inLesson #challenge .lock button.chosen kbd {background:#ffdb75}
+#app.inLesson #challenge .lock button.yes {background:#08604f;color:#fff;border-color:#68f6d2}
+#app.inLesson #challenge .lock button.yes kbd {background:#7effd4}
+#app.inLesson #challenge .lock button.no {background:#792b40;color:#fff;border-color:#ffa38e}
+#app.inLesson #challenge .lock button.no kbd {background:#ffb6a2}
+#app.inLesson #challenge .lock button:is(.yes,.no,.chosen)::after {margin-left:auto;font-weight:800;font-size:1em;flex:none;color:#fff;content:'✓'}
+#app.inLesson #challenge .lock button.chosen::after {content:'已选';color:#ffe8a2;font-size:.73em}
+#app.inLesson #challenge .lock button.no::after {content:'×'}
+#app.inLesson #challenge #feedback {max-height:none;padding:.65em .95em;margin-top:.78em;font-size:1.15em;text-overflow:clip;white-space:pre-wrap;line-height:1.6;overflow-wrap:anywhere;color:#fff1c5;background:#03162ad4;border-left:3px solid #ffcf73;border-radius:.24em}
+#app.inLesson #challenge:is(.discussing,.locked) {border-color:#fbd18b;--rail:#ffdf93}
+#app.inLesson #challenge:is(.discussing,.locked) #roundLabel {background:#ffd581;color:#142536}
+#app.inLesson #teacherStrip #deskDiscuss {background:#124566;color:#c0efff}
+#app.inLesson #teacherStrip #deskDiscuss[aria-pressed=true] {background:#ffcf73;color:#0b172c}
+#app.highContrast.inLesson :is(#briefTurn,#onDeck) {background:#000e1f;color:white;text-shadow:none}
+#app.highContrast.inLesson #challenge .lock button {border-width:2px}
+#app.inLesson #teacherStrip button {font-weight:700}
+@media(max-width:1020px) {
+  #app.inLesson #challenge {width:min(87vw,820px)}
+  #app.inLesson #onDeck {right:64px;min-width:8em}
+  #app.inLesson .side {min-width:0;width:28vw}
+  #app.inLesson #matchTop {min-width:0;padding-inline:.6em;width:28vw}
+}
+@media(max-width:780px) {
+  #app.inLesson #battle {--rim:8px}
+  #app.inLesson #challenge {width:93vw}
+  #app.inLesson .side {font-size:12px;padding:.46em .6em;gap:.2em .25em;width:30vw}
+  #app.inLesson #matchTop {font-size:12px;width:27vw;padding-inline:.25em}
+  #app.inLesson #onDeck {right:54px;font-size:12px;min-width:0;max-width:22vw}
+  #app.inLesson #briefTurn {font-size:14px;max-width:94vw;padding:1em 1.12em;gap:1em}
+}
+@media(max-width:580px) {
+  #app.inLesson #battle {--rim:6px}
+  #app.inLesson #challenge {top:49%;width:95vw;padding:0 .75em .75em;max-height:calc(98vh - 176px)}
+  #app.inLesson #challenge #task {font-size:clamp(19px,5.1vw,25px);padding:.59em .08em;line-height:1.38}
+  #app.inLesson #challenge #roundLabel {font-size:14px;line-height:1.5;padding:.26em .76em}
+  #app.inLesson #challenge .lock button {padding:.43em .55em;gap:.5em;min-height:46px;font-size:17px}
+  #app.inLesson #challenge .lock>div {gap:.55em}
+  #app.inLesson #challenge #feedback {font-size:15px;padding:.54em .68em;margin-top:.56em}
+  #app.inLesson #turnName {font-size:1.64em}
+  #app.inLesson #turnDial {width:4em;height:4em}
+  #app.inLesson #turnCount {font-size:1.73em}
+  #app.inLesson #turnGoal {font-size:.93em}
+  #app.inLesson .side {width:29.8vw;max-width:none;padding:.4em .45em;font-size:11px;gap:.26em .14em;line-height:1.32}
+  #app.inLesson .side small {font-size:.86em}
+  #app.inLesson #matchTop {left:46.5%;font-size:11.5px;line-height:1.26;gap:.24em}
+  #app.inLesson #matchMode {font-size:1em;letter-spacing:.01em}
+  #app.inLesson #onDeck {font-size:11px;right:47px;max-width:25vw;line-height:1.38;padding:.43em .4em}
+  #app.inLesson #nextName {font-size:1em}
+}
+@media(max-width:500px) and (min-height:530px) {
+  #app.inLesson #challenge .lock>div {grid-template-columns:1fr}
+  #app.inLesson #challenge .lock button {padding-inline:.7em}
+  #app.inLesson #challenge .lock b {font-size:1.2em}
+}
+@media(max-height:550px) {
+  #app.inLesson #battle {--rim:4px}
+  #app.inLesson #matchTop {font-size:11px;padding-block:3px;line-height:1.22;gap:2px}
+  #app.inLesson #matchMode {font-size:1em}
+  #app.inLesson .side,#app.inLesson #onDeck {font-size:11px;line-height:1.15;padding-block:.4em}
+  #app.inLesson #briefTurn {top:48%;font-size:12px;padding:.79em 1.25em}
+  #app.inLesson #challenge {top:50%;max-height:calc(100vh - 116px);width:min(90vw,815px);padding:0 .66em .55em;border-radius:.58em}
+  #app.inLesson #challenge #roundLabel {font-size:12px;padding:.14em 1em;line-height:1.42}
+  #app.inLesson #challenge #task {font-size:18px;padding:.31em .1em;line-height:1.3}
+  #app.inLesson #challenge .timebar {height:3px;margin:0 0 .38em}
+  #app.inLesson #challenge .lock b {font-size:13px;line-height:1.25}
+  #app.inLesson #challenge .lock>div {margin-top:.34em;gap:.35em}
+  #app.inLesson #challenge .lock button {font-size:15.5px;line-height:1.26;min-height:42px;padding:.2em .52em;gap:.6em}
+  #app.inLesson #challenge #feedback {font-size:14px;margin-top:.4em;padding:.38em .46em}
+  #app.inLesson #teacherStrip {bottom:max(3px,env(safe-area-inset-bottom));padding:2px}
+}
+@media(prefers-reduced-motion:reduce) {#app.inLesson #challenge {animation:none}}
+#app .settingsDesk .desk .frameDetails {padding:.65em .82em;margin:.4em 0 .82em;background:#31719f27;border:1px solid var(--line);border-radius:.45em;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+#app .desk .frameDetails small {margin:.48em 0 0;line-height:1.65}
+
+/* The landing view and classroom projection both keep the action bar docked. */
+#app #modal:is([data-screen=honors],[data-screen=analytics],[data-screen=debrief]) #panel.academy {
+  width:min(1210px,96vw);border-radius:12px;border-color:#8abeeb66;box-shadow:inset 0 2px #96eaff45,0 14px 65px #0008;
+  font-size:clamp(14px,min(1.14vw,1.96vh),19px);font-variant-numeric:tabular-nums
+}
+#app .desk .classResult {align-items:stretch;gap:1.2em}
+#app .desk .classResult>section {display:flex;flex-direction:column;justify-content:center}
+#app .desk .classResult .courseStats>div {background:linear-gradient(100deg,#2781b33b,#29548021);padding:.58em .7em;border-left-color:var(--ice)}
+#app .desk .classResult .resultHero {position:relative;isolation:isolate;overflow:hidden;border:1px solid #8ddfff4f;border-radius:.72em;min-height:10em;padding:1.2em 1.45em;
+  background:linear-gradient(100deg,#05172efc,#123251ed 25%,#15345b5e 59%,#23639e00),var(--cloudport) 48% 56% / cover}
+#app .desk .classResult .resultHero img {position:absolute;width:78%;max-width:none;height:148%;right:-5%;top:-22%;z-index:-1;pointer-events:none;filter:drop-shadow(0 6px 6px #001c3580)}
+#app .desk .classResult .resultHero>div {font-size:1.1em;color:white;text-shadow:0 1px 6px #031528,0 1px 4px #031528;max-width:58%}
+#app .desk .classResult .resultHero b {display:block;color:#fff;font-size:1.2em;line-height:1.35;margin-block:.2em}
+#app .desk .classResult .resultHero small {color:#eef8ff;font-weight:700;font-size:.84em}
+#app .desk .classResult .sortieStars {font-size:1.98em;letter-spacing:.11em;color:#ffe08c}
+#app .desk .honorGoals {margin-top:.98em;gap:.45em 1.45em;justify-content:center;border-block:1px solid var(--line);padding-block:.6em}
+#app .desk .teamResults>div {border-radius:.44em;padding:.8em 1em;overflow:hidden;border:1px solid #9ed2ee29}
+#app .desk .teamResults>div i {background:linear-gradient(100deg,#296093ce,#2a679657);border-right:2px solid #5dbae378}
+#app .desk .teamResults>div span {font-weight:bold;color:#c3edff}
+#app .desk .teamResults>div b {color:white;font-size:1.15em}
+#app .desk .reviewAction {display:flex;gap:.65em;align-items:center;background:linear-gradient(112deg,#815c2447,#36466024 82%);border:1px solid #d7ba7d55;border-radius:.5em;padding:.52em .82em;margin:.68em 0}
+#app .desk .reviewAction>div {flex:1}
+#app .desk .reviewAction b {color:#ffe0a2;font-size:1em}
+#app .desk .reviewAction span {display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2ecf9;font-size:.94em}
+#app .desk :is(#reviewBoard,#projectMissed) {font-weight:bold;color:#ffdf9f;border-color:#ffcf777a;background-color:#8a64262e}
+#app #modal[data-screen=debrief] #panel.academy {height:min(94dvh,48em);width:min(1360px,96vw)}
+#app #modal[data-screen=debrief] #body {overflow-anchor:none;scrollbar-gutter:stable}
+#app #boardCard {outline:0}
+#app .desk .boardNav strong {font-size:1.22em}
+#app .desk #boardCard h3 {font:800 clamp(23px,4.25vmin,48px)/1.42 var(--hud);color:white;white-space:pre-wrap;overflow-wrap:anywhere;margin:.6em .15em .77em;text-align:left;letter-spacing:.03em}
+#app .desk .boardChoices {display:grid;gap:.72em;grid-template-columns:1fr 1fr}
+#app .desk .boardOption {display:flex;align-items:center;gap:.65em;position:relative;isolation:isolate;padding:.66em .78em .73em;border-radius:.46em;border:1px solid #7aafd29c;background:linear-gradient(120deg,#204a70,#112d4b);color:white;font:700 clamp(19px,3.1vmin,36px)/1.42 var(--hud);overflow:hidden}
+#app .desk .boardOption span {white-space:pre-wrap;overflow-wrap:anywhere}
+#app .desk .boardOption kbd {display:grid;place-items:center;border-radius:.28em;background:#b2e8ff;color:#11304f;width:1.85em;height:1.85em;font:bold .83em/1 var(--hud);flex:none}
+#app .desk .boardOption strong {flex:none;margin-left:auto;color:#e6f4ff;font-size:.79em;white-space:nowrap}
+#app .desk .boardOption i {position:absolute;inset:auto auto 0 0;height:.19em;background:#9ed7fc}
+#app .desk .boardRight {background:linear-gradient(115deg,#076255,#084137);border-color:#76efc6}
+#app .desk .boardRight strong {color:#baffe0}
+#app .desk .boardRight i,#app .desk .boardRight kbd {background:#78fada}
+#app .desk #boardCard .boardPrompt {font-size:1.3em;margin:1.5em 0;color:var(--ice)}
+#app .desk .boardFeedback {margin-top:1em;padding:.84em 1.06em;font-size:clamp(18px,2.72vmin,32px);color:#ffe4a5;background:#000e21a1;border-left:3px solid #ffd276;border-radius:.36em}
+#app .desk .boardFeedback small {margin-bottom:.4em;font-size:.78em;color:#c4e1ff}
+#app .desk .boardFeedback b,#app .desk .boardFeedback p {white-space:pre-wrap;overflow-wrap:anywhere;color:inherit}
+#app .desk .boardFeedback p {margin:.3em 0 0;color:white}
+#app .desk .reviewRow {display:flex;align-items:center;justify-content:space-between;gap:.55em;flex-wrap:wrap;margin:.35em 0 .72em}
+#app .desk .reviewRow .plainKey {border-color:#83d9fe80;color:#c9f4ff}
+#app .desk button.boardOption {cursor:pointer;text-align:left;box-shadow:none;white-space:normal;min-width:0;touch-action:manipulation}
+#app .desk .boardOption span {min-width:0;text-align:left}
+#app .desk .boardOption[aria-pressed=true] {border-color:#ffce71;background:linear-gradient(120deg,#684412,#332a1c);box-shadow:inset 0 0 0 1px #ffd175}
+#app .desk .boardOption[aria-pressed=true] kbd {background:#ffd47a;color:#2c200c}
+#app .desk .boardOption[aria-pressed=true]::after {content:'✓';flex:none;margin-left:auto;color:#ffdb8c}
+#app.highContrast .desk .boardOption {border-width:2px;border-color:#d8f1ff}
+#app.highContrast .desk .boardRight {border-color:#7dfcdc}
+@media(hover:hover){#app .desk button.boardOption[aria-pressed=false]:hover {border-color:#a0edff;box-shadow:inset 0 0 0 1px #8bdffd}}
+@media(min-height:610px) and (min-width:900px){
+  #app .desk #boardCard.shortCard h3 {font-size:clamp(27px,min(4vw,5.3vmin),56px);margin-block:.54em .73em}
+  #app .desk .shortCard .boardOption {font-size:clamp(23px,3.72vmin,41px);min-height:3.5em}
+  #app .desk .shortCard .boardFeedback {font-size:clamp(21px,3.15vmin,34px)}
+  #app .desk #boardCard .boardPrompt {font-size:clamp(19px,2.94vmin,32px);border-left:3px solid #87e1ff;padding:.72em .85em;margin:1.14em 0 .6em;background:linear-gradient(100deg,#062037a6,transparent)}
+}
+#app .desk .boardTip {margin-top:.9em}
+@media(max-width:760px){
+  #app .desk .reviewAction {flex-wrap:wrap;gap:.46em}
+  #app .desk .reviewAction>div {flex-basis:100%}
+  #app .desk .boardChoices {grid-template-columns:minmax(0,1fr)}
+  #app .desk .boardOption {font-size:18px;gap:.55em;padding:.58em .62em .68em}
+  #app .desk .boardNav small {font-size:.84em}
+  #app .desk .teamResults>div {padding:.66em .6em;gap:.66em}
+  #app .desk .classResult .resultHero {padding:.9em 1em;min-height:9em}
+  #app .desk .classResult .resultHero>div {font-size:1em}
+  #app .desk .classResult .resultHero img {width:87%;right:-11%}
+}
+@media(max-width:440px){
+  #app .desk .classResult .resultHero>div {font-size:.93em}
+  #app .desk .boardNav small {order:3;flex-basis:100%}
+  #app .desk .classResult .courseStats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.38em}
+  #app .desk .classResult .courseStats>div {padding:.45em .3em}
+  #app #body .desk .classResult .courseStats b {font-size:1.06em}
+  #app .desk .classResult .courseStats small {font-size:.81em}
+  #app .desk .teamResults>div {flex-wrap:wrap}
+  #app .desk .honorGoals {justify-content:flex-start;gap:.36em .92em}
+}
+@media(max-height:510px){
+  #app #modal[data-screen=debrief] #kicker,#app .desk .boardNav small {display:none}
+  #app .desk .boardNav {padding:.18em 0;margin:0 0 .4em}
+  #app .desk .boardChoices {grid-template-columns:repeat(2,minmax(0,1fr));gap:.35em}
+  #app .desk #boardCard h3 {font-size:18px;margin:.35em 0}
+  #app .desk .boardOption {padding:.4em;font-size:15px;gap:.32em}
+  #app .desk .boardFeedback {font-size:16px}
+}
+
+#app .desk .reportBar {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:.65em 0;gap:.55em}
+#app .desk .reportBar :is(.deskTabs,.deskRow) {margin:0}
+#app .desk #exportWarning {margin-top:.46em}
+#app .desk:has(#realNames:checked) #exportWarning {color:#ffd487;font-weight:bold}
+#app .desk:has(#realNames:checked) #lessonScore {background:#784128;color:#fff4d6;border-color:#ffca7f}
+@media(min-width:901px) and (max-height:820px) {
+  #app #modal[data-screen=analytics] #panel.academy {padding-top:1em;padding-bottom:1em}
+  #app #modal[data-screen=analytics] .pilotNav {padding-block:.37em;margin-bottom:.55em}
+  #app #modal[data-screen=analytics] .courseStats {margin-top:.45em}
+  #app #modal[data-screen=analytics] :is(td,th) {padding-block:.52em}
+  #app #modal[data-screen=analytics] #modalActions {margin-top:.55em}
+}
+@media(max-width:990px) {
+  #app .desk .reportBar button {padding-inline:.57em}
+}
+@media(max-width:820px) {
+  #app .desk .reportBar>nav,#app .desk .reportBar>div {width:100%}
+  #app .desk .reportBar .deskRow button {flex:1 0 auto}
+}
+
+/* Imported passages need one reading surface. Keep the default HUD for short
+   questions and supply gates. One scroll area also keeps long options tappable. */
+.quizSheet {display:contents}
+#app #flight.wideQ .quizSheet {
+  --read-size:clamp(16px,2.6vmin,29px);
+  display:flex;flex-direction:column;position:absolute;z-index:3;left:50%;top:16%;transform:translateX(-50%);
+  width:min(85vw,1240px);max-height:61%;overflow:auto;overscroll-behavior:contain;
+  touch-action:pan-y;pointer-events:auto;scrollbar-width:thin;scrollbar-color:#79d9ff88 #081e33;
+  padding:0 .8em;background:linear-gradient(118deg,#0d304cf9 0%,#061a31f7 65%,#04172cf7);
+  border:1px solid #91d3f175;border-top:3px solid #91d8f8aa;border-radius:.8em;box-shadow:0 .8em 2em #00091b4d;
+}
+#app #flight.wideQ .quizSheet:focus-visible {outline:3px solid #ffd06b;outline-offset:2px}
+#app #flight.wideQ :is(#prompt,#gates) {
+  position:relative;top:auto!important;left:auto;transform:none;display:grid;align-items:stretch;flex:none;
+  width:100%;max-width:none;min-width:0;max-height:none;overflow:visible;padding:0;margin:0;
+  border:0;clip-path:none;background:none;touch-action:pan-y;
+}
+#app #flight.wideQ #points {
+  position:static;order:1;flex:none;display:flex;align-items:baseline;justify-content:center;
+  padding:.44em .2em .52em;gap:.5em;font-size:clamp(11px,1.8vmin,18px);line-height:1.28;flex-wrap:wrap;
+}
+#app #flight.wideQ #points :is(span,small) {padding:0;margin:0;font-size:1em;color:#c0d8eb;line-height:inherit}
+#app #flight.wideQ #points #score {font-size:1.16em;color:#fff}
+#app #flight.wideQ #points #cash {color:#ffdb8f}
+#app #flight.wideQ #points :empty {display:none}
+#app #flight.wideQ #prompt {grid-template-columns:minmax(0,1fr) auto;align-items:center;text-align:left;font-size:clamp(13px,2.1vmin,21px)}
+#app #flight.wideQ :is(#topic,#bonus) {grid-row:1;font-size:.94em;line-height:1.45;padding:.46em .8em;margin:0;font-variant-numeric:tabular-nums}
+#app #flight.wideQ #topic {grid-column:1;justify-self:start;background:linear-gradient(110deg,#254f6b,#1d3c59);border-radius:0 0 .5em .5em;color:#bbf1ff;letter-spacing:.04em}
+#app #flight.wideQ #bonus {grid-column:2;text-align:right;padding-right:0}
+#app #flight.wideQ #question {grid-row:2;grid-column:1/-1;padding:.6em .36em .72em;font-size:var(--read-size);font-weight:760;line-height:1.45;letter-spacing:.012em;white-space:pre-wrap;overflow-wrap:anywhere}
+#app #flight.wideQ #gates {grid-template-columns:repeat(2,minmax(0,1fr));gap:.65em;font-size:clamp(15px,2.35vmin,25px)}
+#app #flight.wideQ #gates .gate {
+  min-height:max(44px,3.25em);max-height:none;padding:.66em .78em .82em;gap:.65em;touch-action:pan-y;
+  clip-path:none;border-radius:.45em;justify-content:start;align-items:center;text-align:left;overflow:hidden;
+  background:linear-gradient(115deg,#235071,#173752);box-shadow:inset 0 0 0 1px #9fdef675;
+}
+#app #flight.wideQ #gates .gate:nth-child(2) {background:linear-gradient(115deg,#353653,#272e4a);box-shadow:inset 0 0 0 1px #fed69a70}
+#app #flight.wideQ #gates .gate:is(:focus-visible,.hot) {box-shadow:inset 0 0 0 3px var(--edge);color:white}
+#app #flight.wideQ #gates .gate i {font-size:1em;flex:none;font-weight:800;line-height:1.38;padding:.15em .34em;border-radius:.32em;transform:none}
+#app #flight.wideQ #gates .gate span {font-size:1em;line-height:1.4;font-weight:720;white-space:pre-wrap;min-width:0;letter-spacing:0}
+#app.highContrast #flight.wideQ .quizSheet {background:#000e1f;border-color:white}
+#app.highContrast #flight.wideQ #gates .gate {background:#062744;box-shadow:inset 0 0 0 2px var(--edge)}
+@media (max-width:920px) {
+  #app #flight.wideQ .quizSheet {width:94vw;--read-size:clamp(15px,2.47vmin,22px)}
+}
+@media (max-width:720px) and (orientation:portrait) {
+  #app #flight.wideQ .quizSheet {top:max(106px,15%);max-height:calc(min(81%,100% - 102px) - max(106px,15%));padding:0 .5em;--read-size:clamp(14px,3.85vw,19px)}
+  #app #flight.wideQ #prompt {font-size:clamp(11px,3.18vw,15px)}
+  #app #flight.wideQ :is(#topic,#bonus) {padding:.38em .42em;letter-spacing:0;font-size:1em}
+  #app #flight.wideQ #question {line-height:1.36;padding:.48em .15em .52em;letter-spacing:0}
+  #app #flight.wideQ #gates {grid-template-columns:minmax(0,1fr);gap:.4em;font-size:clamp(14px,3.7vw,18px)}
+  #app #flight.wideQ #gates .gate {padding:.48em .54em .65em;gap:.42em}
+}
+@media (max-height:510px) and (orientation:landscape) {
+  #app #flight.wideQ .quizSheet {top:max(56px,16%);max-height:calc(min(78%,100% - 86px) - max(56px,16%));width:94vw;--read-size:clamp(13px,3.6vh,17px);padding:0 .47em;border-top-width:2px}
+  #app #flight.wideQ #points {padding:.15em .1em}
+  #app #flight.wideQ #prompt {font-size:clamp(11px,3vh,15px)}
+  #app #flight.wideQ :is(#topic,#bonus) {padding:.22em .5em;font-size:1em}
+  #app #flight.wideQ #question {padding:.21em .15em .26em;line-height:1.3;letter-spacing:0}
+  #app #flight.wideQ #gates {gap:.4em;font-size:clamp(12px,3.45vh,16px)}
+  #app #flight.wideQ #gates .gate {padding:.42em .52em .63em;gap:.42em}
+  #app #flight.wideQ #gates .gate span {line-height:1.3}
+}
+/* Small windows still need room between the fixed HUD, text and controls. */
+@media (max-height:510px) and (orientation:landscape) {
+  #app.answering #flight:not(.wideQ) #prompt {top:max(57px,15.5%);max-height:calc(46vh - max(57px,15.5vh));padding-block:.4em;font-size:clamp(12px,3.2vh,15px)}
+  #app.answering #flight:not(.wideQ) #gates {top:47%!important}
+}
+@media (max-height:540px) and (orientation:portrait) {
+  #app.answering #flight:not(.wideQ) #prompt {top:116px;max-height:calc(max(230px,51vh) - 122px);padding-block:.5em}
+  #app.answering #flight:not(.wideQ) #gates {top:max(230px,51%)!important}
+}
+/* A skill cast just before a prompt plays below the reading area from its first frame. */
+#app #superArt.underQuiz {
+  top:auto;bottom:1.7%;left:50%;translate:-50% 0;width:min(47vw,485px);height:clamp(26px,8.1vh,85px);
+  font-size:clamp(10px,1.86vmin,18px);padding-left:.3em;gap:.55em;
+  background:linear-gradient(97deg,#071c35,#102640f7 85%,#10264088);
+}
+#app #superArt.underQuiz i {width:32%;flex:none}
+#app #superArt.underQuiz div {min-width:0;width:59%;line-height:1.22}
+#app #superArt.underQuiz small,#app #superArt.underQuiz em {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.04em}
+#app #superArt.underQuiz b {font-size:1.25em}
+@media (min-width:721px) and (min-height:511px) {
+  #app #superArt.underQuiz {bottom:10%;width:min(40vw,390px)}
+}
+@media (max-width:420px) and (orientation:portrait) {
+  #app #superArt.underQuiz {width:40vw;left:54%;bottom:1.3%;font-size:10px}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  #app #superArt.underQuiz {height:9vh;bottom:.55%;width:45vw}
+  #app #superArt.underQuiz div {grid-template-columns:auto 1fr;align-items:center;column-gap:.46em}
+  #app #superArt.underQuiz b {grid-column:1;grid-row:1/3;font-size:1.1em}
+  #app #superArt.underQuiz :is(small,em) {grid-column:2;font-size:.82em}
+}

@@ -1,0 +1,56 @@
+[
+  {
+    "id": "nova00",
+    "name": "焰尾",
+    "alias": "CINDER",
+    "group": 0,
+    "role": "侦察员",
+    "bio": "焰狐与他共享视野。穿过火场时，他能从两条街外看见被困的人。",
+    "kit": 0,
+    "spell": "天狐焚界",
+    "spellEn": "Foxfire Dominion",
+    "color": "#ff5b23",
+    "light": "#ffce57",
+    "focus": [
+      70,
+      18,
+      60
+    ]
+  },
+  {
+    "id": "nova03",
+    "name": "折光",
+    "alias": "PRISM",
+    "group": 0,
+    "role": "空中向导",
+    "bio": "晶翼把光线折成数道幻影。只有真正的她会留下影子。",
+    "kit": 2,
+    "spell": "七曜晶翼",
+    "spellEn": "Prismwing Ascension",
+    "color": "#9b5bea",
+    "light": "#ff95ec",
+    "focus": [
+      62,
+      17,
+      67
+    ]
+  },
+  {
+    "id": "nova08",
+    "name": "霜脊",
+    "alias": "RIME",
+    "group": 0,
+    "role": "冰原守望者",
+    "bio": "冰晶记录了数万年的声音。他敲击肩上的晶簇，就能让消失的城市再次喧闹起来。",
+    "kit": 1,
+    "spell": "永冻王座",
+    "spellEn": "Eternal Frost Throne",
+    "color": "#4aa3ff",
+    "light": "#c4ffff",
+    "focus": [
+      68,
+      16,
+      59
+    ]
+  }
+]

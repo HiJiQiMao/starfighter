@@ -1,0 +1,57 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>星穹战机 1.0</title><style>/*CSS*/</style></head>
+<body><main id="app" data-view="home" data-area="0" data-art="true">
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 010 8M19 5a10 10 0 010 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0 6-6"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+<symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 116 0c0 2.5-3 2-3 5M12 17v.15"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 6v12m8-12v12"/></symbol>
+<symbol id="cup" viewBox="0 0 24 24"><path d="M6 4h12v4c0 5-2 7-6 8-4-1-6-3-6-8zM6 6H2q0 6 6 6m10-6h4q0 6-6 6M12 16v4m-4 0h8"/></symbol>
+<symbol id="burst" viewBox="0 0 24 24"><path d="M12 1l2.4 8.6L23 12l-8.6 2.4L12 23l-2.4-8.6L1 12l8.6-2.4z" fill="currentColor" stroke="none"/><path d="M4 7l2-2m12 0 2 2m0 10-2 2M6 19l-2-2"/></symbol>
+<symbol id="book" viewBox="0 0 24 24"><path d="M2 5q6-2 10 1 4-3 10-1v14q-6-2-10 1-4-3-10-1zM12 6v14"/></symbol>
+<symbol id="jet" viewBox="0 0 24 24"><path d="M12 2l3 8 6 6v3l-7-3v4l-2-1-2 1v-4l-7 3v-3l6-6z"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path stroke-width="3" d="M5 5l6 7-6 7m9-14 6 7-6 7"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14m0-14L5 19"/></symbol>
+</defs></svg>
+<div id="sky"></div><div id="sunset"></div><canvas id="world" aria-label="3D 星轨战场"></canvas><div id="shade"></div><div id="hit"></div>
+<div id="tools"><button id="balance" aria-label="星币和机库"><span id="coinIcon"></span><b id="wallet">0</b></button><button id="comfortBtn" aria-label="游戏设置" title="游戏设置 · 出题节奏、画面与声音"><svg viewBox="0 0 24 24"><path d="M4 6h5m5 0h6M4 12h9m5 0h2M4 18h3m5 0h8"/><circle cx="11.5" cy="6" r="2"/><circle cx="15.5" cy="12" r="2"/><circle cx="9.5" cy="18" r="2"/></svg><span class="settingsLabel">设置</span></button><button id="guide" aria-label="玩法说明"><svg><use href="#help"/></svg></button><button id="musicBtn" aria-label="开启劲爆模式" title="劲爆模式 · 播放《破云追击》"><svg><use href="#burst"/></svg><span class="musicLabel">劲爆</span></button><button id="audio" aria-label="音效和背景音乐"><svg><use href="#sound"/></svg></button><button id="fullBtn" aria-label="全屏"><svg><use href="#full"/></svg></button><button id="pauseBtn" aria-label="暂停"><svg><use href="#pause"/></svg></button></div>
+<section id="home">
+<header id="brand"><canvas width="150" height="100" id="national" aria-label="中国国旗"></canvas><strong>星穹战机</strong><i></i><b>NOVA</b></header>
+<div id="launch">
+<div id="wordmark"><div class="crest"><span></span>SUNCHASE <i></i> FLIGHT SQUADRON</div><div class="orbitMark"><i></i></div><h1>星穹战机</h1><svg class="brush" viewBox="0 0 530 60"><path d="M0 57Q170 16 455 11Q230 26 19 59L68 46L32 50Z" fill="#ffb43b"/><path d="M82 48Q260 17 502 11L465 18L477 14Q316 18 82 48" fill="white"/><path d="M340 21L478 8L510 0L508 6L530 8L507 14L488 26L496 14Z" fill="#ffd683"/></svg></div>
+<div id="tailNumber"><em id="serial"></em><b id="shipTitle"></b><span id="classTag"></span></div>
+<div class="pilotCue"><span>领航员</span><b id="specialName"></b></div>
+<div id="pilots"><button aria-label="焰尾" class="pilot"><img src="{art:nova00.webp}"><span>焰尾</span></button><button aria-label="折光" class="pilot"><img src="{art:nova03.webp}"><span>折光</span></button><button aria-label="霜脊" class="pilot"><img src="{art:nova08.webp}"><span>霜脊</span></button></div>
+<div id="options"><button id="quizBtn"><svg><use href="#book"/></svg>答题突袭</button><button id="rushBtn"><svg><use href="#jet"/></svg>无尽飞行</button><button id="moreBtn"><svg><use href="#burst"/></svg>更多玩法</button></div>
+<div id="actionRow"><button id="launchBtn" class="gold">开始出击<svg><use href="#arrow"/></svg></button><button id="bankBtn"><span>选择题库</span><b id="subjectTitle">全科挑战</b><em>⌄</em></button></div>
+<div id="extras"><button id="teacherBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5-10-5Zm4 3v5c4 3 8 3 12 0v-5m4-3v7"/></svg>教师中心</button><button id="hangar"><span></span>机库改装<i hidden></i></button><button id="evoBtn"><svg><use href="#burst"/></svg>进化图鉴</button><button id="logs"><span></span>飞行记录</button></div><div id="bestRow"><svg><use href="#cup"/></svg><span>最高分</span><b id="best">0</b><i></i><button id="difficulty">标准 ▾</button><span id="tip">左右选答案，答对增援</span></div>
+</div>
+<div id="routes"><button id="routePrev" aria-label="上一条航线">‹</button><div id="routeNow"><small>起飞航线　01 / 03</small><strong>晴湾列岛</strong></div><button id="routeNext" aria-label="下一条航线">›</button></div>
+</section>
+<section id="flight" hidden>
+<div class="graticule" aria-hidden="true"><i></i><i></i></div><div id="status"><div id="avatar"></div><div><small id="callsign"></small><b id="health"></b><b id="shield"></b><div class="gauge"><i id="hpBar"></i></div></div></div>
+<div id="stage"><b id="distance"></b><small id="meters"></small><div class="gauge"><i id="progress"></i></div></div>
+<div class="quizSheet" role="group" aria-label="题目和选项" tabindex="0">
+<div id="points"><span>得分</span><b id="score">0</b><small id="streak"></small><small id="cash"></small></div>
+<div id="bossBar" hidden><b id="bossName">星核守卫</b><div class="gauge"><i id="bossHp"></i></div></div>
+<div id="prompt" hidden><small id="topic"></small><b id="question"></b><span id="bonus"></span></div>
+<div id="escapeLane" hidden>安全区</div><div id="danger" hidden></div><div id="notice" hidden></div>
+<div id="gates" hidden><button class="gate" id="left"><i>A</i><span></span><div></div></button><button class="gate" id="right"><i>B</i><span></span><div></div></button></div>
+</div>
+<div id="evolveFx" hidden></div><div id="stats"><div id="tier"></div><span>弹道 <b id="power"></b></span><span>僚机 <b id="wing"></b></span><span id="correctBox">答对 <b id="correct"></b></span></div>
+<button id="skill"><svg><use href="#burst"/></svg><b id="charge"></b><span id="spell"></span></button><div id="hint"></div>
+</section>
+<section id="battle" hidden aria-label="协同战场">
+  <div class="graticule" aria-hidden="true"><i></i><i></i></div><div id="matchTop"><b id="matchMode"></b><span id="matchRound"></span><div id="enemyMeter" hidden><i></i></div></div>
+  <div id="sides"></div><div id="midNote"></div><div id="arenaTargets"></div>
+  <div id="challenge" hidden aria-live="polite"><small id="roundLabel"></small><h3 id="task"></h3><div class="timebar"><i></i></div><div id="answerGrid"></div><div id="feedback"></div><button id="explainNext" hidden>讲解完毕，继续 ›</button></div>
+  <div id="teamGuide"></div><div id="pairActions"></div></section>
+<template id="liveCall"><div id="onDeck" hidden><small id="nextLabel">下一棒</small><b id="nextName"></b></div>
+  <div id="briefTurn" hidden><div id="turnDial" aria-hidden="true"><b id="turnCount"></b></div><div><small id="turnCall"></small><strong id="turnName"></strong><span id="turnGoal"></span></div></div></template>
+<nav id="replayStrip" hidden aria-label="远征回放"><span id="replayTime"></span><button id="replaySpeed" aria-label="切换回放倍速">1×</button><button id="replayStop">退出回放</button></nav>
+<nav id="teacherStrip" aria-label="教师控制条" hidden><span id="deskLive"></span><button id="deskPause" title="按 T 暂停">教师控制</button><button id="deskAdd" aria-label="本题延长五秒">+5 秒</button><button id="deskDiscuss" hidden aria-pressed="false" aria-keyshortcuts="B" title="按 B 停表或继续">先讨论</button><button id="deskRepair" hidden title="本题补答不计分">补答</button><button id="deskAdvance" hidden>揭晓答案 ↵</button></nav>
+<div id="lessonReader" class="readerOnly" role="status" aria-live="polite" aria-atomic="true"></div>
+<div id="superArt" aria-hidden="true" hidden><i></i><div><small></small><b></b><em></em></div></div>
+<section id="modal" hidden><div id="panel" role="dialog" aria-modal="true" aria-labelledby="title"><button id="closeBtn" aria-label="关闭"><svg><use href="#close"/></svg></button><small id="kicker"></small><h2 id="title"></h2><div id="body"></div><div id="modalActions"></div></div></section>
+<noscript>请在启用 JavaScript 的浏览器中打开游戏。</noscript>
+</main><!--LICENSES--><script id="battleScore" type="application/octet-stream">/*BATTLE_MP3*/</script><script id="sheetSource" type="application/json">/*SHEETJS*/</script><script>/*JS*/</script></body></html>

@@ -1,0 +1,25 @@
+{
+  "format": "nova.lesson",
+  "version": 1,
+  "plan": {
+    "type": "raid",
+    "mode": "raid",
+    "rounds": 5,
+    "delay": 12,
+    "goal": "boss",
+    "teams": 8,
+    "subject": 0,
+    "score": 600,
+    "speed": 0,
+    "streakBonus": 0,
+    "target": 80,
+    "timeLimit": 600,
+    "chain": 3,
+    "seed": 122205,
+    "level": "standard",
+    "original": true,
+    "lecture": false,
+    "concealed": true,
+    "assist": false
+  }
+}

@@ -1,0 +1,160 @@
+"""Build Starfighter 1.0 offline HTML and portable Windows packages."""
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+import argparse, hashlib, json, os, shutil, struct, subprocess, tempfile, urllib.request
+
+ROOT = Path(__file__).resolve().parent.parent
+VERSION = json.loads((ROOT / 'package.json').read_text('utf8'))['version']
+NAME = f'星穹战机-{VERSION}'
+APP = '星穹战机/'
+FILES = APP + '游戏文件/'
+RUNTIME = FILES + '程序/'
+LAUNCHER = '启动星穹战机.exe'
+RUNTIMES = {
+    'windows': ('45.4.1', 'win32-x64', '2ba6223afa9121f42831fefe92c434334907540165294fc56697449d12e7cfe9'),
+    'win7': ('22.3.27', 'win32-ia32', '1119ac7112590cb9c10a8c9b0bb5be65c0e11648a4f1311e6b7a5a00e497c2ce'),
+}
+APP_FILES = [ROOT / '星穹战机 1.0.html', ROOT / 'desktop/package.json', ROOT / 'desktop/main.cjs', ROOT / 'desktop/check.cjs', ROOT / 'desktop/icon.png']
+
+def sha(path):
+    h = hashlib.sha256()
+    with Path(path).open('rb') as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+def get_runtime(target, supplied, temp):
+    version, platform, expected = RUNTIMES[target]
+    path = Path(supplied) if supplied else temp / f'electron-v{version}-{platform}.zip'
+    if not supplied:
+        url = f'https://github.com/electron/electron/releases/download/v{version}/electron-v{version}-{platform}.zip'
+        print('Downloading', url, flush=True)
+        with urllib.request.urlopen(url, timeout=120) as source, path.open('wb') as dest:
+            shutil.copyfileobj(source, dest)
+    if sha(path) != expected:
+        raise SystemExit(f'Electron SHA-256 mismatch: {path}')
+    return path
+
+def build_launcher(temp, win7):
+    png = (ROOT / 'desktop/icon.png').read_bytes()
+    width, height = struct.unpack('>II', png[16:24])
+    ico = temp / 'StarStrike.ico'
+    ico.write_bytes(struct.pack('<HHHBBBBHHII', 0, 1, 1, width % 256, height % 256, 0, 0, 1, 32, len(png), 22) + png)
+    source = temp / 'LauncherWin7.c'
+    shutil.copyfile(ROOT / 'desktop/LauncherWin7.c', source)
+    version = VERSION.replace('.', ',') + ',0'
+    (temp / 'LauncherWin7.rc').write_text(f'''1 ICON "StarStrike.ico"
+1 VERSIONINFO
+ FILEVERSION {version}
+ PRODUCTVERSION {version}
+ FILEOS 0x40004
+ FILETYPE 1
+BEGIN
+ BLOCK "StringFileInfo"
+ BEGIN
+  BLOCK "080404B0"
+  BEGIN
+   VALUE "FileVersion", "{VERSION}.0\\0"
+   VALUE "ProductVersion", "{VERSION}\\0"
+   VALUE "ProductName", "Starfighter NOVA\\0"
+  END
+ END
+ BLOCK "VarFileInfo"
+ BEGIN
+  VALUE "Translation", 0x0804, 1200
+ END
+END
+''', encoding='ascii')
+    vswhere = Path(os.environ.get('ProgramFiles(x86)', 'C:/Program Files (x86)')) / 'Microsoft Visual Studio/Installer/vswhere.exe'
+    machine, vcname = ('X86', 'vcvars32.bat') if win7 else ('X64', 'vcvars64.bat')
+    vcvars = ''
+    if vswhere.is_file():
+        vcvars = subprocess.check_output([str(vswhere), '-utf8', '-latest', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-find', rf'VC\Auxiliary\Build\{vcname}'], encoding='utf8').strip()
+    if not vcvars or not Path(vcvars).is_file():
+        raise SystemExit('需要 Visual Studio C++ Build Tools 和 Windows SDK 才能编译启动器')
+    subprocess.run(f'call "{vcvars}" >nul && rc.exe /nologo LauncherWin7.rc && cl.exe /nologo /utf-8 /O1 /Zl /W4 /WX LauncherWin7.c LauncherWin7.res /link /NODEFAULTLIB /ENTRY:WinMainCRTStartup /SUBSYSTEM:WINDOWS,6.01 /MACHINE:{machine} kernel32.lib user32.lib shell32.lib shlwapi.lib', cwd=temp, shell=True, check=True)
+    return temp / 'LauncherWin7.exe'
+
+def make_windows(target, supplied, output):
+    with tempfile.TemporaryDirectory(prefix='nova-sunchase-build-') as folder:
+        temp = Path(folder)
+        runtime = get_runtime(target, supplied, temp)
+        launcher = build_launcher(temp, target == 'win7')
+        archive = temp / 'bundle.zip'
+        with ZipFile(runtime) as raw, ZipFile(archive, 'w', ZIP_DEFLATED, compresslevel=6) as bundle:
+            bundle.write(launcher, APP + LAUNCHER)
+            bundle.write(ROOT / 'desktop/windows-guide.txt', FILES + '说明/使用说明.txt')
+            bundle.write(ROOT / 'README.md', FILES + '说明/README.md')
+            for entry in raw.infolist():
+                if entry.is_dir() or entry.filename == 'resources/default_app.asar':
+                    continue
+                name = 'StarStrike.exe' if entry.filename == 'electron.exe' else entry.filename
+                with raw.open(entry) as source, bundle.open(RUNTIME + name, 'w') as dest:
+                    shutil.copyfileobj(source, dest, 1024 * 1024)
+            for source in APP_FILES:
+                app_name = 'index.html' if source.name == '星穹战机 1.0.html' else source.name
+                bundle.write(source, RUNTIME + 'resources/app/' + app_name)
+        with ZipFile(archive) as bundle:
+            assert bundle.testzip() is None
+            assert bundle.read(RUNTIME + 'resources/app/index.html') == (ROOT / '星穹战机 1.0.html').read_bytes()
+            extracted = temp / '课堂 试用'
+            bundle.extractall(extracted)
+            exe = extracted / APP / LAUNCHER
+            env = os.environ.copy()
+            for key in ('APPDATA', 'LOCALAPPDATA', 'TEMP', 'TMP'):
+                value = temp / key
+                value.mkdir(exist_ok=True)
+                env[key] = str(value)
+            result = subprocess.run([str(exe), '--nova-sunchase-check'], cwd=exe.parent, env=env, capture_output=True, timeout=60, creationflags=subprocess.CREATE_NO_WINDOW)
+            if result.returncode or b'NOVA_SUNCHASE_OK' not in result.stdout:
+                print('launcher stdout:', result.stdout.decode('utf8', 'replace'), flush=True)
+                print('launcher stderr:', result.stderr.decode('utf8', 'replace'), flush=True)
+                print('launcher files:', (exe.parent / '游戏文件' / '程序' / 'StarStrike.exe').exists(), (exe.parent / '游戏文件' / '程序' / 'resources' / 'app' / 'index.html').exists(), flush=True)
+                raise SystemExit(f'Windows launcher check failed {result.returncode}: {result.stderr.decode("utf8", "replace")[-600:]}')
+            print(result.stdout.decode('utf8', 'replace').strip(), flush=True)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(archive, output)
+    print('Wrote', output, output.stat().st_size, sha(output), flush=True)
+
+def make_html(output):
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes((ROOT / '星穹战机 1.0.html').read_bytes())
+    print('Wrote', output, output.stat().st_size, sha(output), flush=True)
+
+def make_source(output):
+    tracked = subprocess.check_output(['git', 'ls-files', '--cached', '-z'], cwd=ROOT).decode().split('\0')
+    include = [item for item in tracked if item and not item.startswith('test-out/') and not item.endswith('.zip')]
+    for item in ('desktop/package.json', 'desktop/main.cjs', 'desktop/check.cjs', 'desktop/icon.png', 'desktop/LauncherWin7.c', 'desktop/windows-guide.txt', 'scripts/desktop-sunchase.py'):
+        if item not in include:
+            include.append(item)
+    with ZipFile(output, 'w', ZIP_DEFLATED, compresslevel=9) as archive:
+        prefix = NAME + '-源码版/'
+        for item in sorted(set(include)):
+            path = ROOT / item
+            if path.is_file():
+                archive.write(path, prefix + item)
+    with ZipFile(output) as archive:
+        assert archive.testzip() is None
+    print('Wrote', output, output.stat().st_size, sha(output), len(set(include)), flush=True)
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('target', choices=('windows', 'win7', 'html', 'source'))
+    parser.add_argument('--runtime', type=Path)
+    parser.add_argument('--out', type=Path)
+    args = parser.parse_args()
+    defaults = {'windows': ROOT / 'release' / f'{NAME}-Windows-x64.zip', 'win7': ROOT / 'release' / f'{NAME}-Win7兼容版（32位）.zip', 'html': ROOT / 'release' / f'{NAME}-离线版.html', 'source': ROOT / 'release' / f'{NAME}-源码版.zip'}
+    output = (args.out or defaults[args.target]).resolve()
+    if output.exists():
+        raise SystemExit(f'output exists, choose --out or move old output: {output}')
+    if args.target == 'windows':
+        make_windows('windows', args.runtime.resolve() if args.runtime else None, output)
+    elif args.target == 'win7':
+        make_windows('win7', args.runtime.resolve() if args.runtime else None, output)
+    elif args.target == 'html':
+        make_html(output)
+    else:
+        make_source(output)
+
+if __name__ == '__main__':
+    main()

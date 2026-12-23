@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>星穹战机 1.0 · 上课入口</title>
+<style>
+@font-face{font-family:Ink;src:url('{art:title.woff2}') format('woff2');font-display:swap}
+:root{--paper:#f0f4f5;--ink:#102e43;--teal:#045972;--indigo:#113d66;--muted:#486579;--border:#b9cbd4;--title:#09283c;--gold:#ffcf71;--unit:clamp(15px,min(1.32vw,2.2vh),28px);--pad:clamp(22px,6.65vw,176px)}
+*,*:before,*:after{box-sizing:border-box}html{background:var(--paper);font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}body{margin:0;min-height:100vh;min-height:100dvh;font-size:var(--unit);line-height:1.55;display:flex;flex-direction:column}a,button{color:inherit;font:inherit;touch-action:manipulation;cursor:pointer;text-decoration:none}button{border:0;background:none;padding:0}svg{width:1.4em;height:1.4em;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}h1,h2,p{margin:0}a:focus-visible,button:focus-visible{outline:4px solid #ea8220;outline-offset:4px}header a:focus-visible,header button:focus-visible,dialog button:focus-visible{outline-color:#ffda81}a:hover,button:hover{color:#046888}button[hidden],*[hidden]{display:none!important}
+.sky{background:#082848 url('{art:origin.webp}') 50% 56% / cover;isolation:isolate;position:relative;display:flex;flex-direction:column;min-height:clamp(324px,51.5vh,45vw);height:auto;padding:0 var(--pad);color:white;overflow:hidden;flex:1 0 auto}
+.sky:after,.sky:before,.field{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+.sky:before{background:linear-gradient(180deg,#041935e5,#0f2b4444 35%,#d69b7414 80%),radial-gradient(ellipse 40% 55% at 80% 70%,#ffcd6848,transparent 78%)}
+.sky:after{background:linear-gradient(90deg,#061d3bf0,#0b2c4ac7 27%,#0b34545c 49%,transparent 76%),linear-gradient(0deg,#0a254857,transparent 24%)}
+.field{inset:auto 0 0;height:95%;overflow:hidden}.field .strip{position:absolute;width:100%;height:100%;inset:0;background:url('{art:cloudport.svg}') 56% 60% / 100% 100% no-repeat;mask-image:linear-gradient(transparent 9%,#0009 54%,black 80%);opacity:.87}
+.field .plane{position:absolute;display:block;object-fit:contain;object-position:center;filter:drop-shadow(0 8px 8px #07224435)}
+.field .plane.lead{width:50%;height:86%;right:7%;bottom:1%}
+.field .plane.wing{width:18%;height:33%;right:1.8%;bottom:4%;opacity:.89}
+.field .plane.high{width:19%;height:33%;right:40%;top:10%;opacity:.94}
+.field .tail{position:absolute;inset:0;width:100%;height:100%;stroke:none}
+.bar{display:flex;align-items:center;justify-content:space-between;position:relative;padding-top:max(env(safe-area-inset-top),1.32em)}
+.mark,.links,.links>*{display:flex;align-items:center;gap:.68em;font-weight:750;line-height:1.2}.mark{font-size:1.12em;white-space:nowrap}.mark svg{width:2.2em;height:1.46667em;stroke:none}.mark span{display:inline-block;font:700 .8em/1.2 Arial,sans-serif;letter-spacing:.1em;border-left:1px solid #ffffff60;padding-left:.98em;color:#a8e7f6}
+.links{font-size:.96em;gap:.65em}.links>*{border:1px solid #bcdbf05c;background:#061c3299;color:white;border-radius:.48em;padding:.57em 1.06em;min-height:42px;white-space:nowrap}.links>*:hover{background:#0a3655;color:#fff1b5;border-color:#fff1b5}.links svg{width:1.28em;height:1.28em}.links #check{border-color:#f3ce8b91;color:#ffe4aa}
+.hero{padding:1em 0 2.8em;margin:auto 0}.hero h1{font:400 clamp(88px,min(9.4vw,16.45vh),205px)/1.05 Ink,"KaiTi",serif;letter-spacing:-.067em;margin:0 0 .19em -.035em;transform:skew(-6deg);width:fit-content;text-shadow:0 .027em 0 #163956,0 .045em .15em #03132990;white-space:nowrap}.hero p{font-size:1.17em;line-height:1.6;font-weight:650;letter-spacing:.04em;text-shadow:0 2px 9px #082940}.hero p:before{content:"";display:inline-block;width:1.7em;height:.77em;margin-right:.62em;background:repeating-linear-gradient(90deg,#ffcf7b 0 25%,transparent 25% 37%);transform:skew(-23deg)}
+main{position:relative;padding:0 var(--pad) 1.35em;margin-top:-1.65em}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:1.35em}
+.choices a{isolation:isolate;position:relative;display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto auto;gap:.43em .64em;padding:1.36em 1.56em 1.46em;border-radius:.9em;box-shadow:0 .42em 1.36em #122b4016;border:1px solid #afc5d394;color:var(--ink);background:#fff;overflow:hidden;min-width:0;transition:box-shadow .19s ease,border-color .19s}
+.choices a:before{content:"";position:absolute;left:0;top:1.8em;bottom:1.8em;width:.28em;background:var(--accent)}
+#general{--accent:#006683;--pale:#e2f4f8}#math{--accent:#a3401d;--pale:#fff0da}
+.strap{display:flex;align-items:center;gap:.68em;color:var(--accent);font-weight:780;letter-spacing:.06em}
+.strap svg{width:1.35em;height:1.35em}.strap i{height:1px;width:1.68em;background:currentColor;opacity:.55}
+.choices strong{display:block;line-height:1.37;font-size:1.77em;color:var(--title);font-weight:850;letter-spacing:.02em}
+.choices p{color:var(--muted);font-size:1.03em;line-height:1.62}
+.go{display:grid;place-items:center;grid-column:2;grid-row:1/4;align-self:center;border-radius:50%;height:3.43em;width:3.43em;background:var(--pale);color:var(--accent);transition:color .18s,background .18s}.go svg{width:1.78em;height:1.78em;stroke-width:1.95}
+.choices a:hover,.choices a:focus-visible{box-shadow:0 .66em 2em #273c561f;border-color:var(--accent)}.choices a:hover .go,.choices a:focus-visible .go{background:var(--accent);color:white}
+.tools{margin:1.6em 0 0}.tools h2{font-size:1.18em;display:flex;gap:.9em;align-items:center}.tools h2:after{content:"";flex:1;height:1px;background:var(--border)}.tools nav{display:grid;grid-template-columns:repeat(4,1fr);margin-top:.61em}
+.tools nav a{display:flex;align-items:center;gap:.85em;padding:.5em 1.15em .58em 1.36em;border-left:1px solid var(--border)}.tools nav a:first-child{padding-left:0;border:0}.tools nav a:last-child{padding-right:0}.tools nav svg{color:var(--teal);width:1.93em;height:1.93em;stroke-width:1.65}.tools strong,.tools small{display:block}.tools strong{font-size:1.08em}.tools small{color:var(--muted);font-size:.9em;line-height:1.62;margin-top:.12em}.tools nav a:hover strong{text-decoration:underline;text-underline-offset:.25em}
+footer{padding:0 var(--pad) max(.9em,env(safe-area-inset-bottom));color:#476174;font-size:.88em}footer>div{border-top:1px solid var(--border);padding-top:.89em;display:flex;align-items:center;gap:.68em;justify-content:space-between}footer a{display:inline-flex;align-items:center;gap:.36em;color:#005c75;font-weight:700;min-height:36px;white-space:nowrap}
+@media(min-width:861px) and (max-height:670px){.sky{min-height:266px}.hero{padding:.3em 0 1.95em}.hero h1{font-size:min(8.6vw,14.2vh)}.bar{padding-top:.78em}.choices a{padding:.97em 1.15em 1em;gap:.22em .52em}.choices strong{font-size:1.6em}.tools{margin-top:1em}.tools nav{margin-top:.38em}.tools nav a{padding-block:.31em}main{padding-bottom:.89em}footer>div{padding-top:.56em}footer{padding-bottom:.56em}}
+@media(max-width:1120px){:root{--pad:4.3vw}.choices{gap:.9em}.choices a{padding:1.13em 1.26em}.choices p{font-size:.96em}.go{width:2.85em;height:2.85em}.tools nav a{padding-inline:.84em;gap:.69em}.tools nav svg{width:1.72em;height:1.72em}}
+@media(max-width:860px){.choices a{padding:1em 1.06em 1.15em;gap:.37em .44em}.choices p{grid-column:1/3}.choices strong{font-size:1.58em}.go{grid-row:1/3}.tools nav{grid-template-columns:1fr 1fr;gap:.74em 0}.tools nav a:nth-child(odd){border:0;padding-left:0}.tools nav a:nth-child(even){padding-left:1.5em}.sky{min-height:clamp(286px,44vh,510px)}.hero h1{font-size:10.8vw}.hero p{font-size:1.02em}.hero{padding:.95em 0 2.62em}.field .plane.lead{width:52%;right:5%}.field .plane.high{right:34%;top:9%}.field .plane.wing{bottom:4%}.links>*{padding-inline:.75em}.bar{padding-top:1em}}
+@media(max-width:650px){:root{--pad:4vw;--unit:clamp(14px,3.75vw,17px)}.bar{padding-top:max(12px,env(safe-area-inset-top))}.mark{font-size:1.02em}.mark span{display:none}.mark svg{width:1.89em;height:1.26em}.links{gap:.42em;font-size:.91em}.links>*{padding:.5em .71em;gap:.45em;min-height:38px}.sky{min-height:clamp(231px,37vh,414px);flex:1 0 auto}.field .strip{background-size:auto 88%;background-position:65% bottom}.field .plane.high{top:19%;right:-1%;width:24%}.field .plane.wing{width:21%;bottom:3%}.field .plane.lead{width:69%;right:5%;height:66%;bottom:1%}.sky:after{background:linear-gradient(150deg,#03152cd1,#06203896 32%,transparent 71%),linear-gradient(20deg,#02234882,transparent 38%)}.field .tail{display:none}.hero{margin:0;padding:1.1em 0 7.1em}.hero h1{font-size:min(13.8vw,76px);margin-bottom:.18em}.hero p{font-size:.92em;line-height:1.56}.hero p:before{width:1.3em;margin-right:.5em}.choices{grid-template-columns:1fr;gap:.68em}.choices a{grid-template-rows:auto auto auto;gap:.22em .6em;padding:.81em 1em .86em}.choices strong{font-size:1.44em}.choices p{font-size:.94em;grid-column:1}.go{grid-row:1/4;width:2.78em;height:2.78em}.strap{gap:.5em;font-size:.89em}.strap svg{width:1.23em;height:1.23em}.tools{margin-top:1.05em}.tools nav{gap:.6em 0}.tools nav a{padding:.22em .42em .22em 0;gap:.5em}.tools nav svg{width:1.56em;height:1.56em}.tools nav a:nth-child(even){padding-left:.79em;padding-right:0}.tools strong{font-size:1em}.tools small{font-size:.84em}.tools h2{font-size:1.06em}main{padding-bottom:1em;margin-top:-.98em}footer>div{flex-wrap:wrap;gap:0}footer span{flex-basis:100%}footer a{min-height:40px}footer{padding-bottom:.28em}}
+@media(max-width:399px){.links svg{display:none}.mark{gap:.46em}.choices p{grid-column:1/3}.go{grid-row:1/3;width:2.45em;height:2.45em}.tools nav svg{display:none}.tools nav a:first-child,.tools nav a:nth-child(odd){padding-left:.2em}.tools nav a:nth-child(even){padding-left:.9em}}
+@media(max-height:465px) and (min-width:520px){.sky{min-height:175px}.bar{padding-top:8px}.hero{padding:0 0 28px;margin:auto 0}.hero h1{font-size:min(9vw,15vh)}.hero p{font-size:.91em}.choices{grid-template-columns:1fr 1fr;gap:.64em}.choices strong{font-size:1.27em}.choices a{padding:.67em .94em}.choices p{font-size:.9em;grid-column:1/3}.go{grid-row:1/3;width:2.36em;height:2.36em}.go svg{width:1.41em;height:1.41em}.field .plane.lead{bottom:4%;height:79%;width:48%;right:6%}.field .plane.wing{bottom:-2%}.field .plane.high{top:5%;right:41%;width:16%}.tools nav svg{display:block}.sky:after{background:linear-gradient(90deg,#041934e0,#061d3b73 43%,transparent 62%)}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important}}
+@media(max-width:860px) and (min-width:651px){.strap{font-size:.91em;gap:.52em}.strap i{width:1em}.choices p{font-size:.96em}.tools nav{margin-top:.3em;gap:.5em 0}.tools nav a{padding-block:.43em}.tools{margin-top:1em}.hero{padding-bottom:2em}}
+@media(max-width:860px) and (min-width:651px) and (max-height:680px){.sky{min-height:230px}.hero h1{font-size:9.5vw}.hero{padding-top:.38em}.bar{padding-top:.8em}.choices a{padding-block:.77em}.tools nav a{padding-block:.2em}footer>div{padding-top:.58em}footer{padding-bottom:.51em}main{padding-bottom:1em}}
+@media(max-width:650px){.field .plane.high{right:0}.field .plane.lead{right:3%;height:58%;bottom:1.6%}.field .plane.wing{right:.8%;bottom:0}.hero{padding-bottom:6.45em}.choices p{grid-column:1/3}.go{grid-row:1/3}.hero p{font-weight:750;text-shadow:0 1px 4px #041935,0 0 10px #041935}}
+@media(max-width:650px) and (max-height:540px) and (min-width:460px){.sky{min-height:176px}.hero{padding:.56em 0 2.63em}.hero h1{font-size:10.5vw}.choices{grid-template-columns:1fr 1fr}.strap{font-size:.89em}.choices p{font-size:.9em}.field .plane.lead{height:75%;width:49%;bottom:3%}.field .plane.high{top:2%;right:40%;width:14%}.choices strong{font-size:1.32em}}
+@media(max-width:650px) and (min-width:460px){.strap{gap:.5em;white-space:nowrap}.strap i{width:.95em}.choices a{gap:.23em .4em}}
+@media(max-width:580px) and (max-height:540px) and (min-width:460px){.strap svg{display:none}.strap i{width:.62em}.choices a{padding-inline:.77em}.strap{letter-spacing:.02em;font-size:.81em}.hero p{font-size:.86em}.hero h1{font-size:9.2vw}.go{width:2.13em;height:2.13em}.field .plane.high{top:14%;right:37%}.field .plane.wing{width:13%;bottom:4%}}
+@media(min-width:900px) and (min-aspect-ratio:21/10){.field .plane.high{top:15%;right:42%}.field .plane.wing{right:3%;bottom:8%}.hero h1{font-size:min(9.4vw,16vh)}}
+/*CHECKCSS*/
+</style></head>
+<body>
+<div class="sky">
+  <div class="field" aria-hidden="true"><div class="strip"></div>
+    <svg class="tail" viewBox="0 0 1200 460" preserveAspectRatio="none"><path d="M625 118 957 11l-298 106Z" fill="#fff4b641"/><path d="M890 250 1233 131v7L888 252Zm28 8 315-89v4l-314 87Z" fill="#ffffff56"/></svg>
+    <img alt="" class="plane high" src="{art:hero11.webp}"><img alt="" class="plane wing" src="{art:hero21.webp}"><img alt="" class="plane lead" src="{art:hero01.webp}">
+  </div>
+  <header class="bar">
+    <div class="mark">[[flag]]教师版<span>1.0</span></div>
+    <nav class="links" aria-label="课前检查与使用说明">
+      <a href="./教师使用指南.html" id="help"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6C9 3 6 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-1-10 2Zm0 0v15"/></svg>教师指南</a>
+      <button id="check" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="m7 10 3 3 6-6M12 17v4m-5 0h10"/></svg>投影自检</button>
+    </nav>
+  </header>
+  <div class="hero"><h1>星穹战机</h1><p>一台电脑，全班轮流上场</p></div>
+</div>
+<main>
+  <nav class="choices" aria-label="选择上课方式">
+    <a href="./星穹战机%201.0.html" id="general"><span class="strap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 18-8-8 18-2-8-8-2Zm8 2L21 3M6 15l-3 3m6-1-3 4"/></svg>全科课堂<i></i>八种玩法</span><strong>打开星穹战机</strong><p>教师中心可用内置题库，也能导入新题。</p><span class="go">[[arrow]]</span></a>
+    <a href="./[[math]]" id="math"><span class="strap"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h6M6 1v6m9-3h6M3 14l6 6m0-6-6 6m12-3h6"/><circle cx="18" cy="13" r=".43"/><circle cx="18" cy="21" r=".43"/></svg>小学数学<i></i>五分钟热身</span><strong>云港补给行动</strong><p>四组轮答 16 题，按站讲评，看图再练。</p><span class="go">[[arrow]]</span></a>
+  </nav>
+  <section class="tools"><h2>备课工具</h2>
+    <nav aria-label="备课与打印">
+      <a href="./教师使用指南.html#plan" id="planLink"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="18" r="11"/><path d="M16 7V3m-4 0h8m4 6 3-3m-1-1 2 2M16 12v7l4 3M2 14h4m-5 5h4"/></svg><div><strong>按时间配课</strong><small>选模板，生成课堂配置</small></div></a>
+      <a href="./教师使用指南.html#roster" id="bankLink"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="4" width="26" height="24" rx="3"/><circle cx="11" cy="13" r="3.4"/><path d="M6 22q5-9 10 0m3-10h6m-6 5h6m-6 5h4"/></svg><div><strong>名单与题库</strong><small>看分组，下载导入样表</small></div></a>
+      <a href="./[[sheet]]" id="printLink"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 10V3h16v7m0 12h5V10H3v12h5m0-4h16v11H8zm5 4h6m-6 4h6M23 14h2"/></svg><div><strong>数学练习单</strong><small>四道图解题，打印一页</small></div></a>
+      <a href="./五分钟热身课-教师速查图.jpg" id="quickLink"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M8 6H5v23h22V6h-3M11 3h10v5H11zm-1 12 2 2 4-5m2 3h5m-13 7 2 2 4-5m2 3h5"/></svg><div><strong>五分钟速查</strong><small>开课、停表、讲评、导出</small></div></a>
+    </nav>
+  </section>
+</main>
+<footer><div><span>离线使用　·　请保留同目录文件。下课前先导出成绩，再清场换班。</span><a id="resumeLink" href="./教师使用指南.html#save">换机与续课 [[arrow]]</a></div></footer>
+<!--CHECK-->
+</body></html>

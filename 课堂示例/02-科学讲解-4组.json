@@ -1,0 +1,25 @@
+{
+  "format": "nova.lesson",
+  "version": 1,
+  "plan": {
+    "type": "teach",
+    "mode": "relay",
+    "rounds": 2,
+    "delay": 20,
+    "goal": "accuracy",
+    "teams": 4,
+    "subject": 2,
+    "score": 600,
+    "speed": 0,
+    "streakBonus": 0,
+    "target": 80,
+    "timeLimit": 300,
+    "chain": 3,
+    "seed": 122202,
+    "level": "standard",
+    "original": true,
+    "lecture": true,
+    "concealed": true,
+    "assist": false
+  }
+}
