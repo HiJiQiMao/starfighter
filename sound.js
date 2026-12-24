@@ -178,11 +178,22 @@ export function backgroundMusic(context, destination = context.destination, onFa
 
 export function createMixer(context) {
   const mixer = {};
+  // Keep dense combat cues from clipping when several short effects overlap.
+  // Music and engine stay untouched so their existing balance and ducking
+  // behavior remain exactly the same.
+  const effectsLimiter = context.createDynamicsCompressor();
+  effectsLimiter.threshold.value = -8;
+  effectsLimiter.knee.value = 6;
+  effectsLimiter.ratio.value = 10;
+  effectsLimiter.attack.value = 0.003;
+  effectsLimiter.release.value = 0.16;
+  effectsLimiter.connect(context.destination);
   for (const name of ['music', 'engine', 'effects']) {
     const bus = mixer[name] = context.createGain();
     bus.gain.value = 0;
-    bus.connect(context.destination);
+    bus.connect(name === 'effects' ? effectsLimiter : context.destination);
   }
+  mixer.effectsLimiter = effectsLimiter;
   mixer.update = (enabled, prefs) => {
     const time = context.currentTime;
     for (const name of ['music', 'engine', 'effects']) {
@@ -265,6 +276,28 @@ export function createSfx(context, destination = context.destination) {
       const now = context.currentTime;
       const notes = major ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 880, 1174.66];
       notes.forEach((n, i) => osc(now + i * 0.055, major ? 0.24 : 0.16, n, n * 1.03, major ? 0.052 : 0.042, 'triangle'));
+    },
+    ultimate(hero = 0) {
+      const now = context.currentTime;
+      if (hero === 1) {
+        [523.25, 659.25, 783.99, 1046.5].forEach((n, i) =>
+          osc(now + i * 0.07, 0.28, n, n * 1.12, 0.044, 'sine'),
+        );
+        osc(now, 0.52, 190, 980, 0.028, 'triangle');
+        noise(now + 0.16, 0.1, 4300, 2.2, 0.032, 'bandpass');
+        return;
+      }
+      if (hero === 2) {
+        osc(now, 0.58, 920, 128, 0.056, 'sine');
+        osc(now + 0.06, 0.48, 1380, 190, 0.038, 'triangle');
+        [988, 784, 523].forEach((n, i) => osc(now + i * 0.09, 0.2, n, n * 0.86, 0.034, 'sine'));
+        noise(now + 0.12, 0.1, 860, 0.7, 0.034, 'lowpass');
+        return;
+      }
+      osc(now, 0.2, 92, 210, 0.078, 'sawtooth');
+      osc(now + 0.035, 0.62, 180, 54, 0.062, 'triangle');
+      osc(now + 0.08, 0.54, 360, 1220, 0.044, 'sawtooth');
+      noise(now + 0.1, 0.12, 1450, 0.65, 0.06, 'bandpass');
     },
     hurt(shielded = false) {
       const now = context.currentTime;

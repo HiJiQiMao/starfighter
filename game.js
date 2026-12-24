@@ -113,8 +113,9 @@ function enableAudio() {
     if (ac.state === 'suspended') ac.resume().catch(() => {});
   } catch {}
 }
-function music(value) {
-  musicTrack?.adjust(sound && comfort.music && !document.hidden ? value : 0, musicMode);
+function music(value, classroomFocus = false) {
+  const level = classroomFocus ? value * 0.45 : value;
+  musicTrack?.adjust(sound && comfort.music && !document.hidden ? level : 0, musicMode);
 }
 function tick() {
   enableAudio();
@@ -956,6 +957,7 @@ function event(k, v) {
       cutin(pilots[pilot].spell, pilot, powers[pilot]);
       world.effect(k);
       message(pilots[pilot].spell + '　·　' + powers[pilot]);
+      playSfx((s) => s.ultimate(pilot));
       tone(130, 0.63, 986, 0.04, 'sawtooth');
       break;
     case 'perfect':
@@ -1411,7 +1413,10 @@ function frame(now) {
   else frameHistory.stop();
   const running = flightState && flightState.state === 'run' && !flightState.waitingToAsk && !dialog && sound;
   if (!previewTimer) turbine?.adjust(running ? (flightState.over || flightState.pulseFlash ? 1.22 : 0.73) : 0, !dialog && sound);
-  if (!previewTimer) music(!dialog && sound ? (flightState ? running ? 1 : 0.25 : 0.62) : 0);
+  const classroomFocus = !!currentSquad?.lesson &&
+    (currentSquad.lecture || currentSquad.discussing || currentSquad.awaiting) &&
+    ['question', 'reveal'].includes(currentSquad.state);
+  if (!previewTimer) music(!dialog && sound ? (flightState ? running ? 1 : 0.25 : 0.62) : 0, classroomFocus);
   world.draw(dt, currentSquad || game, gallery ? showcase : (currentSquad?.pilot ?? pilot), route);
 }
 if (world) requestAnimationFrame(frame);
@@ -2110,6 +2115,7 @@ function matchEvent(raw, v) {
     const hero = s.people[v].hero;
     cutin(pilots[hero].spell, hero, s.people[v].name + ' · ' + ['烈焰轰击', '棱镜双发', '冰晶修复'][hero]);
     world.effect('pulse');
+    playSfx((sfxObj) => sfxObj.ultimate(hero));
     tone(180, 0.49, 1060);
   } else if (k === 'boom') {
     world.effect('boom', v);
