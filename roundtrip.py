@@ -35,7 +35,7 @@ with sync_playwright() as pw:
         assert len(set(seen))==2 and '答对 2 / 2' in p.locator('#body').inner_text();assert not p.locator('#retryTeam').count();aim('首页')
         hit('#moreBtn');hit('[data-mode=duel]');load(raw);hit('#modalActions .gold');p.locator('#challenge').wait_for();assert p.locator('[data-answer]').count()==8 and p.locator('#task').inner_text()=='唯一问题,飞行';p.keyboard.press('Escape');assert '第 1 题' in p.locator('#body').inner_text();aim('返航结算');aim('首页');p.reload()
         state=p.evaluate('JSON.stringify(localStorage)');assert 'preserve' in state and '代号' not in state and '唯一问题' not in state
-        assert not issues,issues;print('Settings, groups, duplicate misses, CSV round-trip, class privacy, 1.0 isolation PASS')
+        assert not issues,issues;print('Settings, groups, duplicate misses, CSV round-trip, class privacy, 2.0 isolation PASS')
     except Exception:
         print(p.locator('body').inner_text()[-350:],issues);p.screenshot(path=out/'roundtrip-error.jpg');raise
     finally:b.close()

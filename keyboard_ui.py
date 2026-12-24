@@ -4,7 +4,7 @@ import sys,json,hashlib
 root=Path(__file__).resolve().parent
 from ui_clock import clock,answers
 from playwright.sync_api import sync_playwright
-out=root/'test-out';out.mkdir(exist_ok=True);game=root/'星穹战机 1.0.html'
+out=root/'test-out';out.mkdir(exist_ok=True);game=root/'星穹战机 2.0.html'
 observations={'sha256':hashlib.sha256(game.read_bytes()).hexdigest(),'results':[]}
 with sync_playwright() as pw:
     for browser in (['msedge','chrome'] if '--chrome' in sys.argv else ['msedge']):

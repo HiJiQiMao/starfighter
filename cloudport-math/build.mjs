@@ -38,7 +38,7 @@ const bundle=await build({absWorkingDir:root,stdin:{contents:source,sourcefile:'
 const script=('const vehicleAssets='+JSON.stringify(atlas)+';\n'+bundle.outputFiles[0].text).replace(/<\/script/gi,'<\\/script');
 const sheet=JSON.stringify(read('art/xlsx.full.min.js')).replaceAll('<','\\u003c');
 let html=read('layout.html');
-html=sub(html,'<title>星穹战机 1.0</title>','<title>云港补给行动 · 星穹战机 1.0 · 小学数学</title>');
+html=sub(html,'<title>星穹战机 2.0</title>','<title>云港补给行动 · 星穹战机 2.0 · 小学数学</title>');
 html=sub(html,'/*CSS*/',['style.css','super.css','aurora.css','academy.css'].map(read).join('\n')+'\n'+extra('briefing.css')+'\n'+extra('review.css')).replace(/\{art:([\w.]+)\}/g,(_,f)=>art(f));
 html=sub(html,'/*BATTLE_MP3*/',readFileSync(path.join(root,'art','skybreak.mp3')).toString('base64'));
 html=sub(html,'/*SHEETJS*/',sheet);html=sub(html,'/*JS*/',script);

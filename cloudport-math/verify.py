@@ -9,7 +9,7 @@ ROOT = BASE.parent
 os.chdir(ROOT)
 sys.path.insert(0,str(ROOT))
 from ui_clock import clock
-GAME = ROOT/'星穹战机 1.0.html'
+GAME = ROOT/'星穹战机 2.0.html'
 PAGE = '云港补给行动-数学课堂.html'
 FIRST = '#modalActions button:first-child'
 SECOND = '#modalActions button:nth-child(2)'

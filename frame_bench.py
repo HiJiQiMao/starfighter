@@ -141,7 +141,7 @@ def main():
     args = p.parse_args()
     if args.duration < 2500 or args.home < 600 or args.repeat < 1:
         p.error('Use at least 2,500 ms of flight, 600 ms at home and one repeat')
-    versions = [('after', root/'星穹战机 1.0.html')]
+    versions = [('after', root/'星穹战机 2.0.html')]
     if args.reference:
         assert args.reference.is_file() and args.reference.suffix == '.html'
         versions.insert(0, ('before', args.reference))

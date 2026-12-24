@@ -37,7 +37,16 @@ const html = text('layout.html')
       `<!--\n${['node_modules/three/LICENSE', 'art/MaShanZheng.txt', 'art/SheetJS.txt'].map(text).join('\n').replaceAll('--', '—')}\n-->`,
   );
 if (/\{art:|\/\*(JS|SHEETJS|BATTLE_MP3)\*\//.test(html)) throw Error('unresolved resource');
-const target = '星穹战机 1.0.html';
-fs.writeFileSync(target + '.tmp', html);
-fs.renameSync(target + '.tmp', target);
+const version = require('./package.json').version.split('.').slice(0, 2).join('.');
+const title = '星穹战机 ' + version;
+if (!html.includes('<title>' + title + '</title>') || !html.includes('<small>' + version + '</small>')) {
+  throw Error('游戏版本与 package.json 不一致');
+}
+const target = title + '.html';
+// The public checkout also ships two standalone entry points.
+for (const file of [target, 'index.html', 'pages/index.html']) {
+  if (file !== target && !fs.existsSync(file)) continue;
+  fs.writeFileSync(file + '.tmp', html);
+  fs.renameSync(file + '.tmp', file);
+}
 console.log('Offline HTML', Math.round(Buffer.byteLength(html) / 1024), 'KiB');

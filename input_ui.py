@@ -4,7 +4,7 @@ import hashlib, json, sys
 from playwright.sync_api import sync_playwright
 
 root = Path(__file__).resolve().parent
-page_path = root / '星穹战机 1.0.html'
+page_path = root / '星穹战机 2.0.html'
 size_list = [(1920,925),(1756,809),(1366,768),(1280,720),(1024,600),(390,844),(320,568),(568,320)]
 script = r'''(() => {
   const opt={light:true,sound:false,comfort:{contrast:true,shake:false,music:0,engine:0,effects:0}};

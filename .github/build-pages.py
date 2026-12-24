@@ -131,4 +131,8 @@ if __name__ == '__main__':
     original = entry.read_bytes().decode('utf8')
     page = build(original, out)
     (out / 'index.html').write_bytes(page.encode())
+    # Keep the old shared single-file URL working after the 2.0 rename.
+    legacy = out / '星穹战机 1.0.html'
+    if legacy.resolve() != entry.resolve() and not legacy.exists():
+        legacy.write_bytes(original.encode())
     print('HTML gzip bytes:', len(gzip.compress(original.encode())), '->', len(gzip.compress(page.encode())))

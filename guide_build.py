@@ -11,7 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 GUIDE = ROOT/'教师使用指南.html'
-GAME = ROOT/'星穹战机 1.0.html'
+GAME = ROOT/'星穹战机 2.0.html'
 TEMPLATE = ROOT/'teacher-guide.htm.in'
 TOKEN = re.compile(r'\[\[(\w+)\|([^\]]+)\]\]')
 

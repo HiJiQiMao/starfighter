@@ -37,7 +37,7 @@ def preview(folder):
         put((pad,line),no,font(37,True),yellow);d.rectangle((pad+65,line-15,pad+67,line+17),fill='#50728b')
         a=put((pad+91,line),title,font(37,True),ivory);b=put((w-pad,line+4),hint,font(27),light,'rm');assert b[0]>a[1]+20
         full.paste(im,((w-im.width)//2,y+131));y+=131+im.height
-    put((pad,y+57),'星穹战机 1.0   /   云港补给行动',font(26,True),ice)
+    put((pad,y+57),'星穹战机 2.0   /   云港补给行动',font(26,True),ice)
     put((w-pad,y+57),'课堂实机画面　·　示例成绩来自模拟作答',font(24),light,'rm')
     assert y+133==h
     full.save(OUT/POSTER,'JPEG',quality=95,subsampling=0,optimize=True,dpi=(150,150));full.thumbnail((600,1600),Image.Resampling.LANCZOS);full.save(folder/'poster-proof.jpg',quality=94,subsampling=0)
@@ -65,7 +65,7 @@ def main():
     if '--preview' in sys.argv:return
     for channel in ('chrome','msedge'):
         for job in ('auto','layout','sheet','imports','exceptions'):
-            data=read(dest/(channel+'-'+job+'.json'));assert data['build']==digest and data['main']==sha(ROOT/'星穹战机 1.0.html')
+            data=read(dest/(channel+'-'+job+'.json'));assert data['build']==digest and data['main']==sha(ROOT/'星穹战机 2.0.html')
             if job=='sheet':assert data['result']['source']==sha(OUT/SHEET)
             if job=='imports':assert all(q['source']==sha(OUT/q['file']) for q in data['result'])
     teacher=pack(FILES,OUT,TEACHER,TEACHER);source=pack(SOURCES,BASE,'cloudport-math',SOURCE)

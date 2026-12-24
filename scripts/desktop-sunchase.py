@@ -1,4 +1,4 @@
-"""Build Starfighter 1.0 offline HTML and portable Windows packages."""
+"""Build Starfighter offline HTML and portable Windows packages."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import argparse, hashlib, json, os, shutil, struct, subprocess, tempfile, urllib.request
@@ -6,6 +6,7 @@ import argparse, hashlib, json, os, shutil, struct, subprocess, tempfile, urllib
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = json.loads((ROOT / 'package.json').read_text('utf8'))['version']
 NAME = f'星穹战机-{VERSION}'
+GAME = ROOT / f"星穹战机 {VERSION.rsplit('.', 1)[0]}.html"
 APP = '星穹战机/'
 FILES = APP + '游戏文件/'
 RUNTIME = FILES + '程序/'
@@ -14,7 +15,7 @@ RUNTIMES = {
     'windows': ('45.4.1', 'win32-x64', '2ba6223afa9121f42831fefe92c434334907540165294fc56697449d12e7cfe9'),
     'win7': ('22.3.27', 'win32-ia32', '1119ac7112590cb9c10a8c9b0bb5be65c0e11648a4f1311e6b7a5a00e497c2ce'),
 }
-APP_FILES = [ROOT / '星穹战机 1.0.html', ROOT / 'desktop/package.json', ROOT / 'desktop/main.cjs', ROOT / 'desktop/check.cjs', ROOT / 'desktop/icon.png']
+APP_FILES = [GAME, ROOT / 'desktop/package.json', ROOT / 'desktop/main.cjs', ROOT / 'desktop/check.cjs', ROOT / 'desktop/icon.png']
 
 def sha(path):
     h = hashlib.sha256()
@@ -92,11 +93,11 @@ def make_windows(target, supplied, output):
                 with raw.open(entry) as source, bundle.open(RUNTIME + name, 'w') as dest:
                     shutil.copyfileobj(source, dest, 1024 * 1024)
             for source in APP_FILES:
-                app_name = 'index.html' if source.name == '星穹战机 1.0.html' else source.name
+                app_name = 'index.html' if source == GAME else source.name
                 bundle.write(source, RUNTIME + 'resources/app/' + app_name)
         with ZipFile(archive) as bundle:
             assert bundle.testzip() is None
-            assert bundle.read(RUNTIME + 'resources/app/index.html') == (ROOT / '星穹战机 1.0.html').read_bytes()
+            assert bundle.read(RUNTIME + 'resources/app/index.html') == GAME.read_bytes()
             extracted = temp / '课堂 试用'
             bundle.extractall(extracted)
             exe = extracted / APP / LAUNCHER
@@ -118,7 +119,7 @@ def make_windows(target, supplied, output):
 
 def make_html(output):
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_bytes((ROOT / '星穹战机 1.0.html').read_bytes())
+    output.write_bytes(GAME.read_bytes())
     print('Wrote', output, output.stat().st_size, sha(output), flush=True)
 
 def make_source(output):
@@ -145,6 +146,8 @@ def main():
     args = parser.parse_args()
     defaults = {'windows': ROOT / 'release' / f'{NAME}-Windows-x64.zip', 'win7': ROOT / 'release' / f'{NAME}-Win7兼容版（32位）.zip', 'html': ROOT / 'release' / f'{NAME}-离线版.html', 'source': ROOT / 'release' / f'{NAME}-源码版.zip'}
     output = (args.out or defaults[args.target]).resolve()
+    if json.loads((ROOT / 'desktop/package.json').read_text('utf8'))['version'] != VERSION:
+        raise SystemExit('桌面版与主工程版本不一致')
     if output.exists():
         raise SystemExit(f'output exists, choose --out or move old output: {output}')
     if args.target == 'windows':

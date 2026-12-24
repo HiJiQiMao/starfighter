@@ -8,7 +8,7 @@ from ui_clock import clock, answers
 root = Path(__file__).resolve().parent
 source = root/'test-out'/'contact-sheet'
 source.mkdir(parents=True, exist_ok=True)
-game = root/'星穹战机 1.0.html'
+game = root/'星穹战机 2.0.html'
 digest = hashlib.sha256(game.read_bytes()).hexdigest()
 errors = []
 with sync_playwright() as pw:

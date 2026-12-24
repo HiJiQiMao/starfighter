@@ -2,7 +2,7 @@
 from pathlib import Path
 import base64, json, hashlib
 from playwright.sync_api import sync_playwright
-root=Path(__file__).resolve().parent;game=root/'星穹战机 1.0.html';result={};issues=[]
+root=Path(__file__).resolve().parent;game=root/'星穹战机 2.0.html';result={};issues=[]
 (root/'test-out'/'perf').mkdir(parents=True,exist_ok=True)
 with sync_playwright() as pw:
     browser=pw.chromium.launch(channel='msedge',headless=True,args=['--mute-audio','--disable-webgl'])

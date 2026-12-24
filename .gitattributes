@@ -6,6 +6,8 @@
 *.webp binary
 *.jpg binary
 art/xlsx.full.min.js -diff
-/星穹战机[[:space:]]1.0.html -diff
+/星穹战机[[:space:]]*.html -diff
+/index.html -diff
+/pages/index.html -diff
 /教师使用指南.html -diff
 /cloudport-math/课例/*.html -diff

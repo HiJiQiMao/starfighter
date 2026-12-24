@@ -120,6 +120,10 @@
   letter-spacing: 0.13em;
   font-size: 1.14em;
 }
+#app #home #brand strong small {
+  font: 700 0.77em/1 Arial, sans-serif;
+  letter-spacing: 0.03em;
+}
 #app #home #brand b {
   font-weight: 900;
   letter-spacing: 0.16em;

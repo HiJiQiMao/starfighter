@@ -6,7 +6,7 @@ from ui_clock import clock, answers
 from timing_ui import probe
 
 ROOT = Path(__file__).resolve().parent
-FILE = ROOT / '星穹战机 1.0.html'
+FILE = ROOT / '星穹战机 2.0.html'
 GOLD = '#modalActions .gold'
 SECOND = '#modalActions button:nth-child(2)'
 ROUNDS = '[data-rule=rounds]'

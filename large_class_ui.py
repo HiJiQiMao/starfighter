@@ -5,10 +5,10 @@ root=Path(__file__).resolve().parent
 from ui_clock import clock
 from playwright.sync_api import sync_playwright
 base=root/'test-out';base.mkdir(exist_ok=True)
-game=root/'星穹战机 1.0.html'
+game=root/'星穹战机 2.0.html'
 if '--teacher-pack' in sys.argv:
     base=Path(sys.argv[sys.argv.index('--teacher-pack')+1]).resolve()
-    game=base/'星穹战机 1.0-教师课堂包'/'星穹战机 1.0.html'
+    game=base/'星穹战机 2.0-教师课堂包'/'星穹战机 2.0.html'
     assert game.read_bytes()==(root/game.name).read_bytes()
 output={'html':hashlib.sha256(game.read_bytes()).hexdigest(),'browsers':[]};errors=[];t=time.monotonic()
 script='''(start,end)=>{

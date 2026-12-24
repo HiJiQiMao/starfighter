@@ -188,7 +188,7 @@ pDodge.hazards = [{ x: 0.25, r: 0.2, t: 0.001, life: 1 }];
 pDodge.tick(0.01);
 assert.equal(pDodge.perfect, 1);
 assert.equal(pDodge.points, 350);
-console.log('1.0 rules PASS · 3996 hazard samples');
+console.log('2.0 rules PASS · 3996 hazard samples');
 
 for (const n of [2, 3, 4]) {
   const q = { name: '课堂', row: ['答案是？', 'A', 'B', 'C', 'D'].slice(0, n + 1) };

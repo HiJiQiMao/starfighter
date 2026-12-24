@@ -7,8 +7,8 @@ ROOT=BASE.parent
 WORK=ROOT/'test-out'/'teacher-kit'
 WORK.mkdir(exist_ok=True,parents=True)
 ENTRY='00-上课入口.html'
-TITLE='星穹战机 1.0-教师合集'
-GAME='星穹战机 1.0.html'
+TITLE='星穹战机 2.0-教师合集'
+GAME='星穹战机 2.0.html'
 MATH='云港补给行动-数学课堂.html'
 SHEET='云港补给行动-随堂练习单.html'
 BOOK='教师使用指南.html'
@@ -41,7 +41,7 @@ def build():
     license=(ROOT/'art/MaShanZheng.txt').read_text('utf8').replace('--','—');text=text.replace('</html>','<!--\n'+license+'\n--></html>')
     paths={ENTRY:text.encode('utf8'),**{n:(ROOT/n).read_bytes() for n in FILES},QUICK:(ROOT/QUICK).read_bytes(),**{'数学示范课/'+f:(SUB/f).read_bytes() for f in [MATH,SHEET,*CLASSES]}}
     assert len(paths)==15
-    for pack,offset,names in [('教师课堂包-星穹战机 1.0.zip','',FILES),('云港补给行动-数学示范课.zip','数学示范课/',[MATH,SHEET,*CLASSES])]:
+    for pack,offset,names in [('教师课堂包-星穹战机 2.0.zip','',FILES),('云港补给行动-数学示范课.zip','数学示范课/',[MATH,SHEET,*CLASSES])]:
         with zipfile.ZipFile(ROOT/pack) as z:
             assert z.testzip() is None and len(z.namelist())==len(names)
             for entry in z.namelist():
