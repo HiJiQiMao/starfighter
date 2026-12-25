@@ -185,18 +185,19 @@ export function createBankDesk({show, banks, replaceActive}) {
     }
     function save(use, persist = keep) {
       if (!working.length) return alert('请先添加题目。');
-      if (use && !dirty && !selected.builtin && find(selected.rows) && (!persist || selected.saved)) return apply(selected.rows);
+      const shouldSave = !!(persist || (use && dirty && writable));
+      if (use && !dirty && !selected.builtin && find(selected.rows) && (!shouldSave || selected.saved)) return apply(selected.rows);
       try {
         if (selected.builtin && !dirty && use) return apply(selected.rows,true,built.indexOf(selected)+1);
         if (decks.some(d=>d!==selected && d.name===draftName)) return alert('题库已重名，请先改名。');
         const current = decks.includes(selected);
-        const item={name:draftName,rows:dirty ? working.slice() : selected.rows,saved:!!persist};
+        const item={name:draftName,rows:dirty ? working.slice() : selected.rows,saved:shouldSave};
         commit(current ? decks.map(d=>d===selected? item:d) : [...decks,item]);
         if (selected.rows===previewRows) {previewRows=item.rows;previewChanged=true;}
         if (selected===pending) pending=null;
         if (current && item.rows!==selected.rows) replaceActive(selected.rows,item.rows);
         if (use) return apply(item.rows);
-        begin(item,persist?'已保存「'+item.name+'」。':'已存到本页，离开前请导出课件。');
+        begin(item,shouldSave?'已保存「'+item.name+'」。':'已存到本页，离开前请导出课件。');
       } catch(e) {alert(e.message);}
     }
     function list(message='') {
@@ -417,7 +418,7 @@ export function createBankDesk({show, banks, replaceActive}) {
     }
     begin(selected);
   }
-  return {open, accept, first, baseName, find, classes, courseData,
+  return {open, accept, first, baseName, find, byName: name => decks.find(d => d.saved && d.name === name), classes, courseData,
     get error(){return error;},
     get count(){return decks.length;},
     get portable(){return !!portable;},

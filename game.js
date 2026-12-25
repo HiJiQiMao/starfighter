@@ -1522,6 +1522,8 @@ function prepareImport(feedback) {
 function useInHall(rows) {
   custom = rows;
   retryRows = null;
+  const savedItem = rows && library?.find(rows);
+  if (!library?.standalone) save('customBank', savedItem?.saved ? savedItem.name : '');
   menu();
 }
 function importDialog(back, onUse, launchQuiz = false, pending = null) {
@@ -2750,6 +2752,11 @@ const library = createBankDesk({show,banks,replaceActive(oldRows,newRows) {
   library.replaceLesson?.(oldRows,newRows);
 }});
 if (library.first) { quiz=true;useInHall(library.first); }
+else {
+  const remembered = read('customBank', '');
+  const savedBank = remembered && library.byName(remembered);
+  if (savedBank) useInHall(savedBank.rows);
+}
 const classroom = createClassroom({
   library, useInHall,
   newLessonTiming() {
@@ -2762,6 +2769,7 @@ const classroom = createClassroom({
   sources:()=>({groups:grouped,rows:custom}),
   clear(){
     library.clear();
+    save('customBank', '');
     grouped = custom = retryRows = retrySource = setup = null;
     roster = defaultRoster; teamLength = 3;
     lobby(); menu();
