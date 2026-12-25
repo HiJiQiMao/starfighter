@@ -750,3 +750,80 @@
   #app #superArt.underQuiz b {grid-column:1;grid-row:1/3;font-size:1.1em}
   #app #superArt.underQuiz :is(small,em) {grid-column:2;font-size:.82em}
 }
+
+/* Question bank browser and editor. */
+#app #body .bankEntry {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.4em;
+  width:100%; min-height:44px; margin:.45em 0; padding:.7em .9em;
+  color:#ffde92; background:#193750; border:1px solid #719bc476; border-radius:7px;
+  font-weight:bold; text-align:left; font-size:1em; line-height:1.45;
+}
+#app #body .bankEntry small {color:#b9eaff;font-size:.88em}
+#app #body .bankEntry:hover,#app .desk #courseManage:hover {border-color:#ffd483;background:#214765}
+#app .keepBank {font-size:.87em;color:#c6e1f6;line-height:1.55}
+#app .keepBank input {width:1em;height:1em;accent-color:#ffcf73;vertical-align:middle}
+#app .desk #courseManage {color:var(--accent);width:100%;margin-bottom:.75em}
+#app #body .bankDesk .libTop,#app #body .bankDesk .libTools,#app .bankDesk .libPages {
+  display:flex; align-items:center; flex-wrap:wrap; gap:.55em;
+}
+#app #body .bankDesk .libTop select,#app #body .bankDesk .libTools input {flex:1 1 14em;margin:0;min-width:8em}
+#app .bankDesk .libNote,#app .bankDesk #libInfo {line-height:1.5;font-size:.92em;color:#aec9de;margin:.6em 0 .85em}
+#app .bankDesk #libInfo {color:var(--ice);margin:.65em 0}
+#app .desk .libPages {padding:.35em .65em; background:#26466388; border-radius:6px; gap:.5em}
+#app .desk #libCount {margin-right:auto;color:white;font-variant-numeric:tabular-nums}
+#app .desk .libPages button {padding:.42em .8em;min-height:36px}
+#app .desk .libItem {
+  display:grid; grid-template-columns:4.2em minmax(0,1fr) auto; gap:.55em;
+  align-items:start; padding:1em .65em; border-bottom:1px solid var(--line);
+  color:#c6dcef; line-height:1.6; font-size:1em; white-space:normal;
+}
+#app .bankDesk .libItem label {display:flex;align-items:center;gap:.5em;line-height:1.8;color:var(--soft)}
+#app .bankDesk .libItem:hover {background:#5799ce10}
+#app .bankDesk .libItem strong {color:#fff; font-size:1.1em}
+#app .bankDesk .libItem strong,#app .bankDesk .libItem>div>div {white-space:pre-wrap}
+#app .desk .libPages {position:sticky;top:-4px;background:#1b354f;z-index:2;box-shadow:0 4px 9px #07142566}
+#app .desk .libPages label {margin-right:.45em}
+#app .desk .libNote #libFolder {margin-left:.75em}
+#app .desk #libRows {padding-bottom:1px}
+#app .desk .libItem {scroll-margin-top:58px}
+#app .bankDesk .libAnswer {color:#80eccb;margin-top:.28em}
+#app .bankDesk .libReason {color:var(--soft)}
+#app .bankDesk .libOps {display:flex;gap:.5em}
+#app .bankDesk .libAlert {color:#ffb294;font-size:1em}
+#app .bankDesk .libAlert:not(:empty) {padding:.85em 0}
+#app .bankDesk .libEmpty {padding:2em 0;text-align:center}
+#app .bankDesk #libAdd,#app .bankDesk #libHTML,#app .bankDesk #libExport {color:var(--accent);border-color:#ffd17c77}
+#app .bankDesk #libRemove,#app .bankDesk [data-remove],#app .bankDesk #libBatch:not(:disabled){color:#ffc2b5}
+#app .bankDesk .libForm {display:grid;grid-template-columns:1fr 1fr;gap:.8em;margin-bottom:.8em}
+#app .bankDesk .libForm label:first-child,#app .bankDesk .libForm label:last-child {grid-column:1/-1}
+#app .bankDesk .libForm textarea {line-height:1.5;min-height:44px}
+#app .bankDesk .libForm label:nth-child(2) {color:#88ebcf}
+@media(max-width:700px) {
+  #app #body .bankDesk .libTools input,#app #body .bankDesk .libTop select {flex-basis:100%}
+  #app #body .bankDesk .libTools button,#app #body .bankDesk .libTop :is(button,label) {padding:.55em;flex-grow:1}
+  #app .desk .libItem {grid-template-columns:1fr;gap:.3em}
+  #app .bankDesk .libOps {justify-content:flex-end}
+  #app .desk .libPages button {padding:.45em .35em}
+  #app .desk .libPages {font-size:.92em;padding-inline:.35em;gap:.28em}
+  #app #panel.libraryPanel #modalActions {gap:.25em}
+  #app #panel.libraryPanel #modalActions button {font-size:clamp(12px,3.65vw,14px);padding-inline:.22em;flex:1}
+  #app #panel.libraryPanel #modalActions button:first-child {flex:.65}
+}
+@media(max-width:440px) {
+  #app .bankDesk .libForm {grid-template-columns:1fr}
+}
+
+/* Teacher-only class shelf and manual roster corrections. */
+#app .desk .classBar {display:flex;flex-wrap:wrap;align-items:center;gap:.55em}
+#app .desk .classBar :is(select,input) {margin:0;flex:1 1 11em;min-width:0}
+#app .desk #classNotice {color:#b3d7ed;font-size:.91em;line-height:1.55;margin:.55em 0 1em;border-bottom:1px solid var(--line);padding-bottom:.75em}
+#app .desk .classGrid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(13em,100%),1fr));gap:.8em}
+#app .desk #classRemove:not(:disabled) {color:#ffbdb0}
+#app .desk #classSave,#app .desk #classApply,#app .desk #classAdjust {color:var(--accent);border-color:#ffd17c77}
+#app .desk #classForm .deskRow {flex-wrap:wrap}
+#app .desk #classForm [hidden],#app .desk :is(#classForm,#classEditor)[hidden] {display:none}
+#app .desk .deskRows span {white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:580px) {
+  #app .desk .classBar :is(select,input) {flex-basis:100%}
+  #app .desk .classBar button {flex:1;padding:.5em .18em}
+}

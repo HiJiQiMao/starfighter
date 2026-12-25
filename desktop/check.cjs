@@ -3,6 +3,8 @@ module.exports=async function check(win){
  const page=win.webContents;
  await new Promise(resolve=>setTimeout(resolve,450));
  const result=await page.executeJavaScript(`(()=>{
+  if(!window.starfighterBanks || typeof window.starfighterBanks.read()!=='string')throw Error('portable storage unavailable');
+  if(!window.starfighterClasses || typeof window.starfighterClasses.read()!=='string')throw Error('class storage unavailable');
   const canvas=document.querySelector('#world');
   const launch=document.querySelector('#launchBtn');
   const music=document.querySelector('#musicBtn');

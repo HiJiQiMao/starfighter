@@ -51,7 +51,7 @@ def build(source, output):
     music = asset('battle', 'mp3', base64.b64decode(score, validate=True))
     html = replace_once(
         html,
-        r'async function (\w+)\((\w+)\)\{let \w+=document\.getElementById\("battleScore"\)[\s\S]{1,450}?\.remove\(\),\w+\}',
+        r'async function ([\w$]+)\(([\w$]+)\)\{let [\w$]+=document\.getElementById\("battleScore"\)[\s\S]{1,450}?\.remove\(\),[\w$]+\}',
         lambda m: f"""async function {m[1]}({m[2]}){{
  const response=await fetch("{music}");
  if(!response.ok)throw Error("音频加载失败");
@@ -63,15 +63,15 @@ def build(source, output):
     # Excel code stays on the same site. Concurrent file imports share a single request.
     html, encoded = split_script(html, 'sheetSource')
     sheet = asset('sheet', 'js', json.loads(encoded).replace('\r\n', '\n').encode())
-    loader = r'function (\w+)\(\)\{if\(globalThis\.XLSX\?\.read\)return globalThis\.XLSX;[^}]+?"sheetSource"[\s\S]{1,350}?throw Error\("表格组件[^"]+"\)\}'
+    loader = r'function ([\w$]+)\(\)\{if\(globalThis\.XLSX\?\.read\)return globalThis\.XLSX;[^}]+?"sheetSource"[\s\S]{1,350}?throw Error\("表格组件[^"]+"\)\}'
     # Match the call sites by their role, not the minified identifiers.
     # Stop the build if a future bundle changes shape instead of publishing a partial rewrite.
     match = re.search(loader, html)
     if not match:
         raise ValueError('Cannot locate the embedded worksheet reader')
-    name = match[1]
+    name = re.escape(match[1])
     html = replace_once(html, loader, lambda m: """let sheetRequest;
-async function """ + name + """(){
+async function """ + match[1] + """(){
  if(globalThis.XLSX?.read)return globalThis.XLSX;
  if(!sheetRequest)sheetRequest=new Promise((resolve,reject)=>{
   const script=document.createElement("script");
@@ -88,17 +88,17 @@ async function """ + name + """(){
 }
 """)
     html = replace_once(
-        html, rf'let (\w+)={name}\(\),(\w+)=await (\w+)\.arrayBuffer\(\)',
+        html, rf'let ([\w$]+)={name}\(\),([\w$]+)=await ([\w$]+)\.arrayBuffer\(\)',
         lambda m: f'let {m[1]}=await {name}(),{m[2]}=await {m[3]}.arrayBuffer()',
     )
     html = replace_once(
-        html, r'function (\w+)\((\w+)\)\{try\{' + name + r'\(\)\}catch\{\w+.textContent="表格组件[^"]+"\}\}',
-        lambda m: 'async function ' + m[1] + '(' + m[2] + '){try{await ' + name +
+        html, r'function ([\w$]+)\(([\w$]+)\)\{try\{' + name + r'\(\)\}catch\{[\w$]+.textContent="表格组件[^"]+"\}\}',
+        lambda m: 'async function ' + m[1] + '(' + m[2] + '){try{await ' + match[1] +
                   '()}catch{' + m[2] + '.textContent="表格组件加载失败，请检查网络后重新选择文件。"}}',
     )
     # Warm up combat sprites after the 2D home image is visible, even on a late mode switch.
     html = replace_once(
-        html, r'for\(let (\w+) of\["hero01","hero11","hero21",("flight01",[^]]+)\]\)(\w+)\(\1\);',
+        html, r'for\(let ([\w$]+) of\["hero01","hero11","hero21",("flight01",[^]]+)\]\)([\w$]+)\(\1\);',
         lambda m: f"""function warmFlightImages(){{
  for(const key of [{m[2]}]){m[3]}(key)
 }}
@@ -107,7 +107,7 @@ else window.addEventListener("load",warmFlightImages,{{once:true}});
 """,
     )
     html = replace_once(
-        html, r'\w+\.removeEventListener\("contextrestored",\w+\);(?=for\(let \w+ of \w+\.values\(\)\))',
+        html, r'[\w$]+\.removeEventListener\("contextrestored",[\w$]+\);(?=for\(let [\w$]+ of [\w$]+\.values\(\)\))',
         lambda m: m[0] + 'window.removeEventListener("load",warmFlightImages);',
     )
     for url in re.findall(r'media/[\w.-]+\.(?:webp|js|mp3)', html):

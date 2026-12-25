@@ -2,6 +2,7 @@ import { timingFor, timingSummary, answerLimit } from './timing.js';
 import { restoreTimings, timingPanel } from './settings.js';
 import { FlightTrace } from './replay.js';
 import { tours, branches, missions, codes, migrateLog, ranks, contractText, settle, nextObjective } from './campaign.js';
+import { createBankDesk } from './library.js';
 import { createClassroom } from './classroom.js';
 import { blueprints, rate } from './lesson.js';
 import { comfort, preferences, restoreOptions, flashGain, transition, commonSignal } from './session.js';
@@ -403,7 +404,9 @@ function selectBank(done) {
   show(
     'NOVA   /   QUIZ',
     '选择题库',
-    (custom ? '<p>当前已导入 ' + custom.length + ' 题。切换到内置题库会结束这次导入。</p>' : '') +
+    `<div><button id="bankLibrary" class="bankEntry"><span>题库管理</span><small>${custom ? '查看全部 '+custom.length+' 题 · 编辑' : '我的题库 '+library.count+' 份'}　›</small></button></div>
+      ${custom ? '<p>当前已导入 '+custom.length+' 题 · '+html(library.find(custom)?.name || '我的题库')+'</p>' : ''}
+      ${library.error ? '<p>'+html(library.error)+'</p>' : ''}` +
       subjects
         .map(
           (n, i) =>
@@ -417,6 +420,14 @@ function selectBank(done) {
     ],
     done,
   );
+  $('bankLibrary').onclick = () => library.open({
+    rows:custom, subject, back:()=>selectBank(done),
+    apply(rows,builtin,index) {
+      if (builtin) {subject=index;save('bank',subject);}
+      useInHall(builtin ? null : rows);
+      done();
+    },
+  });
   bindTimer('solo', () => selectBank(done));
   all('.bank').forEach(
     (el, i) =>
@@ -1508,12 +1519,19 @@ function prepareImport(feedback) {
     feedback.textContent = '表格组件加载失败，请重新打开游戏再试。';
   }
 }
-function importDialog(back, onUse, launchQuiz = false) {
+function useInHall(rows) {
+  custom = rows;
+  retryRows = null;
+  menu();
+}
+function importDialog(back, onUse, launchQuiz = false, pending = null) {
   show(
     'CLASSROOM   /   LOCAL',
     '导入题库',
     `<p>选择星穹战机的 Excel 或 CSV 文件，读取首张表。前六列依次为题干、正确答案、三个干扰项和解析。单人飞行随机出现两个选项，班级和双人玩法可以保留全部选项。</p>
- <label class="upload">选择题库文件<input id="fileBank" type="file" accept=".csv,.tsv,.xlsx,.xls"></label><div id="checkImport" aria-live="polite">只在本次打开时使用，刷新后清除。建议使用自己的模板文件。</div>
+ <label class="upload">选择题库文件<input id="fileBank" type="file" accept=".csv,.tsv,.xlsx,.xls"></label><div id="checkImport" aria-live="polite">请选择表格，或进入题库管理导入 JSON、HTML 课件。</div>
+ <button id="importManage" class="bankEntry">题库管理 · 导入课件　›</button>
+ <div id="importKeep" hidden class="keepBank">${library.portable?'使用后自动保存到游戏文件 / 课堂数据':library.standalone?'独立课件请下载新 HTML 保存':'<label><input type="checkbox" id="keepInHall"> 保存到此浏览器，清场后仍保留</label>'}</div>
  <button id="template" class="lineBtn">下载 CSV 示例模板 ↓</button>`,
     [
       ['返回', back],
@@ -1528,36 +1546,49 @@ function importDialog(back, onUse, launchQuiz = false) {
   prepareImport(out);
   let ticket = 0;
   $('template').onclick = () => downloadCsv('星穹战机-导题模板.csv', sample);
-  input.onchange = async () => {
-    let id = ++ticket;
-    confirm.disabled = true;
-    out.textContent = '正在检查…';
+  function useRows(rows,builtin,index) {
+    if (builtin) {subject=index;save('bank',subject);}
+    if (launchQuiz) quiz = true;
+    useInHall(builtin ? null : rows);
+    onUse();
+  }
+  function preview(next) {
+    pending=next;
+    const {rows,warnings}=next;
+    out.innerHTML=`<b>可用 ${rows.length} 题 · 跳过 ${warnings.length} 行</b>`+
+      (rows.length ? `<p>预览　${html(rows[0][0])}</p>` : '')+
+      warnings.slice(0,8).map(x=>`<small>${html(x)}</small>`).join('')+
+      (warnings.length>8 ? '<small>仅列出前八处问题</small>' : '');
+    $('importKeep').hidden=!rows.length || !!library.find(rows)?.saved;
+    if ($('keepInHall')) $('keepInHall').checked=!!next.pin;
+    $('importManage').textContent=rows.length?'查看全部 '+rows.length+' 题 · 编辑与导出　›':'题库管理 · 导入课件　›';
+    confirm.disabled=!rows.length;
+  }
+  confirm.onclick=()=>{
+    if(!pending?.rows.length)return;
+    try {useRows(library.accept(pending.rows,pending.name,$('keepInHall')?.checked));}
+    catch(e){out.textContent=e.message;}
+  };
+  $('importManage').onclick=()=>{
+    if (pending) pending.pin=$('keepInHall')?.checked;
+    library.open({...(pending?.rows.length?pending:{rows:custom,subject}),apply:useRows,
+      back:(updated=pending)=>importDialog(back,onUse,launchQuiz,updated)});
+  };
+  if(pending)preview(pending);
+  input.onchange=async()=>{
+    const file=input.files[0];
+    if (!file)return;
+    input.value='';
+    const id=++ticket;
+    pending=null;
+    confirm.disabled=true;
+    $('importKeep').hidden=true;
+    $('importManage').textContent='题库管理 · 导入课件　›';
+    out.textContent='正在检查…';
     try {
-      const file = input.files[0];
-      input.value = '';
-      const { rows, warnings } = normalizeRows(await worksheet(file));
-      if (id !== ticket || !out.isConnected) return;
-      out.innerHTML =
-        `<b>可用 ${rows.length} 题 · 跳过 ${warnings.length} 行</b>` +
-        (rows.length ? `<p>预览　${html(rows[0][0])}</p>` : '') +
-        warnings
-          .slice(0, 8)
-          .map((x) => `<small>${html(x)}</small>`)
-          .join('') +
-        (warnings.length > 8 ? '<small>仅列出前八处问题</small>' : '');
-      confirm.disabled = !rows.length;
-      confirm.onclick = () => {
-        if (!rows.length) return;
-        custom = rows;
-        retryRows = null;
-        // Only the guide's direct teacher shortcut prepares a solo quiz.
-        if (launchQuiz) quiz = true;
-        menu();
-        onUse();
-      };
-    } catch (e) {
-      if (id === ticket) out.textContent = e.message;
-    }
+      const result=normalizeRows(await worksheet(file));
+      if(id===ticket && out.isConnected) preview({...result,name:library.baseName(file.name)});
+    } catch(e){if(id===ticket && out.isConnected)out.textContent=e.message;}
   };
 }
 function hangarArt(key, i) {
@@ -1806,7 +1837,7 @@ function setupGame(key) {
   show(
     'MISSION  /  ' + modes[key][2],
     modes[key][0],
-    `<p>${instructions[key]}</p>${team ? `<label class="field roster">参赛队名或昵称<textarea id="roster" autocomplete="off" maxlength="420" rows="3" spellcheck="false">${html(roster)}</textarea></label><small>用逗号或换行分开，2 至 12 组，每组最多 12 字。只保留在本次打开中。</small><div class="guideStrip"><button id="importRoster">${grouped ? '重新分组' : '名单随机分组'}</button><button id="goTeacher">带入教师中心</button></div>${grouped ? '<p class="quiet">已分 ' + grouped.length + ' 组，共 ' + grouped.flat().length + ' 人。每题轮换一名学生。</p>' : ''}` : `<div id="chooseShips" class="briefing"></div><p class="quiet">两人各选一架不同机型。默认左右键答题，双方锁定才揭晓，机库加成不带入对局。</p>`}
+    `<p>${instructions[key]}</p>${team ? `${library.classes.items.length ? `<label class="field">使用已存班级<select id="hallClass"><option value="">选择班级</option>${library.classes.items.map((c,i)=>`<option value="${i}">${html(c.title)} · ${c.groups.flat().length} 人</option>`).join("")}</select></label>` : ""}<label class="field roster">参赛队名或昵称<textarea id="roster" autocomplete="off" maxlength="420" rows="3" spellcheck="false">${html(roster)}</textarea></label><small>用逗号或换行分开，2 至 12 组，每组最多 12 字。只保留在本次打开中。</small><div class="guideStrip"><button id="importRoster">${grouped ? '重新分组' : '名单随机分组'}</button><button id="goTeacher">带入教师中心</button></div>${grouped ? '<p class="quiet">已分 ' + grouped.length + ' 组，共 ' + grouped.flat().length + ' 人。每题轮换一名学生。</p>' : ''}` : `<div id="chooseShips" class="briefing"></div><p class="quiet">两人各选一架不同机型。默认左右键答题，双方锁定才揭晓，机库加成不带入对局。</p>`}
  <label class="field">${team ? '每组题数' : '本局题数'}<select id="rounds">${(team ? [...new Set([1, 2, 3, 5, 8, teamLength, ...(grouped ? [Math.max(...grouped.map((g) => g.length))] : [])])].sort((a, b) => a - b) : [4, 6, 8, 12]).map((n) => `<option value="${n}" ${(team ? teamLength : matchLength) === n ? 'selected' : ''}>${n} 题</option>`).join('')}</select></label>${timerHTML(team ? 'team' : 'pair')}<div class="field"><span>${bankName()} · ${bankData().length} 题</span><button id="matchImport">导入题库</button></div><label class="lecture"><input type="checkbox" id="originalOptions" ${originalOptions ? 'checked' : ''}> 保留原题选项　每题 2 至 4 个</label><small class="keyCaption" id="choiceHelp" ${originalOptions ? '' : 'hidden'}>${team ? '使用数字 1、2、3、4，或直接点选。' : '红方用 A S D F，蓝方用 H J K L。可直接点选。'}</small><label class="lecture"><input type="checkbox" id="explain" ${lectureMode ? 'checked' : ''}> 讲解模式　揭晓后由老师点按继续</label><small id="setupError" role="alert"></small>`,
     [
       ['返回', modeHub],
@@ -1871,6 +1902,14 @@ function setupGame(key) {
   };
   if (team) {
     const field = $('roster');
+    if ($('hallClass')) $('hallClass').onchange=e=>{
+      const item=library.classes.items[e.target.value];
+      if(!item)return;
+      grouped=item.groups.map(g=>g.slice());
+      roster=item.names.join('，');
+      teamLength=Math.min(120,Math.floor(480/grouped.length),Math.max(...grouped.map(g=>g.length)));
+      setupGame(key);
+    };
     $('goTeacher').onclick = () => {
       const names = field.value.split(/[\n,，、]/).map(x=>x.trim()).filter(Boolean);
       try {
@@ -2706,7 +2745,13 @@ function comfortPanel(back = hide, scope = 'solo') {
     previewTimer = setTimeout(()=>{ stopPreview(); if ($('mixStatus')) text('mixStatus','试听结束'); },3000);
   };
 }
+const library = createBankDesk({show,banks,replaceActive(oldRows,newRows) {
+  if (custom===oldRows) useInHall(newRows);
+  library.replaceLesson?.(oldRows,newRows);
+}});
+if (library.first) { quiz=true;useInHall(library.first); }
 const classroom = createClassroom({
+  library, useInHall,
   newLessonTiming() {
     const defaults = timings.lesson;
     return defaults.useDefault ? { timing:timingFor('lesson', defaults), delay:defaults.delay,
@@ -2716,10 +2761,11 @@ const classroom = createClassroom({
   leader:()=>({ index:pilot,name:pilots[pilot].name,ship:airframes[pilot][0] }),
   sources:()=>({groups:grouped,rows:custom}),
   clear(){
+    library.clear();
     grouped = custom = retryRows = retrySource = setup = null;
     roster = defaultRoster; teamLength = 3;
     lobby(); menu();
   },
 });
-$('teacherBtn').onclick = () => { tick(); classroom.prepare(); };
+$('teacherBtn').onclick = () => { tick(); classroom.prepare('', true); };
 $('comfortBtn').onclick = () => comfortPanel();

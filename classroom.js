@@ -110,13 +110,28 @@ export function createClassroom(host) {
   }
   function startOver() { profile = fresh(); active = -1; previousReport = null; prepare(); }
   function reset() {
-    screen('RESET', '清场换班', `<p>将清空本页的班级、队名、自选题库、课堂档案和作答明细，包括旧版入口导入的名单。已下载的文件和个人战机成长保留。</p><p>如需备份，请先返回导出。</p>`,
+    screen('RESET', '清场换班', `<p>将清空本页的班级、队名、自选题库、课堂档案和作答明细，包括旧版入口导入的名单。已下载的文件、明确保存的题库、班级和个人战机成长保留。</p><p>如需备份，请先返回导出。</p>`,
       [['取消', prepare], ['确认清场', () => {
         profiles = []; previousReport = null; serial = 0;
         host.clear(); startOver();
       }, true]], prepare, true);
   }
-  function prepare(message = '') {
+  const library = host.library;
+  library.replaceLesson=(before,after)=>{
+    if(profile.rows===before && !profile.previous){
+      profile.rows=after;
+      if (!after) profile.needsBank=true;
+    }
+  };
+  function prepare(message = '', fromHome=false) {
+    const hallRows=fromHome && host.sources().rows;
+    if (hallRows && !hasDraft()) {
+      profile.rows=hallRows;
+      profile.plan.subject=0;
+      message='已带入大厅自选题库，共 '+hallRows.length+' 题。';
+    } else if(hallRows && hallRows!==profile.rows) {
+      message='已保留原备课。要使用大厅题库，请在「课堂题库」选择「大厅自选题库」。';
+    }
     if (message instanceof Event) message = '';
     const p = profile.plan, { groups, names } = profile;
     const leader = host.leader();
@@ -134,7 +149,7 @@ export function createClassroom(host) {
         ${heading('01','选一个课堂任务')}
         <div class="presetGrid">${Object.entries(blueprints).map(([k, [name, text]]) => `<button data-template="${k}" aria-pressed="${p.type === k}">${missionIcon(k)}<b>${name}</b><small>${text}</small></button>`).join('')}</div>
         ${heading('02','安排轮换与题目')}
-        <div class="deskRows"><button id="lessonRoster"><span>参赛分组</span><b>${p.teams} 组 · ${groups ? roster + ' 人' : '按组作答'}</b><i>名单与分组 ›</i></button>
+        <div class="deskRows"><button id="lessonRoster"><span>${esc(matchingClass(groups,profile.names)?.title || "参赛分组")}</span><b>${p.teams} 组 · ${groups ? roster + ' 人' : '按组作答'}</b><i>班级管理与分组 ›</i></button>
         <button id="lessonBank"><span>课堂题库</span><b>${esc(bankTitle)} · ${count} 题</b><i>选择或导入 ›</i></button></div>
         <div class="deskFields topPlan">
         ${number('rounds','每组题数',p)}${number('delay','每题秒数',p)}
@@ -313,11 +328,24 @@ export function createClassroom(host) {
     };
     return () => { revision++; };
   }
+  function matchingClass(groups,names) {
+    if (!groups) return null;
+    const match=JSON.stringify([groups,names]);
+    return library.classes.items.find(c=>JSON.stringify([c.groups,c.names])===match);
+  }
   function rosterEditor() {
     let count = profile.plan.teams, groups = profile.groups?.map(g => [...g]) || null, names = [...profile.names], raw = null, pending = false;
     const old = host.sources();
     const saved = profiles.filter(x=>x.data.groups);
-    screen('ROSTER','名单与分组', `
+    screen('ROSTER','班级管理 · 名单与分组', `
+      <div id="classEditor" hidden></div>
+      <div id="classForm">
+      <div class="classBar">
+        <select id="classPicker" aria-label="切换班级"></select>
+        <input id="classTitle" placeholder="填写班级名" aria-label="班级名称" maxlength="32" autocomplete="off">
+        ${chip('classNew','新建班级')}${chip('classSave','保存班级')}${chip('classRemove','删除班级')}
+      </div>
+      <div id="classNotice" role="status"></div>
       <div class="editSplit"><section>
       <div class="deskFields duo"><label>分几组<select id="deskCount">${list(Array.from({length:11},(_,i)=>[i+2,`${i+2} 组`]),count)}</select></label>
       ${fileButton('rosterFile','导入 Excel / CSV')}</div>
@@ -326,8 +354,9 @@ export function createClassroom(host) {
       <div class="deskRow">${chip('deskShuffle','打乱并预览')}${chip('deskOrder','按顺序轮分')}${chip('deskBlank','只用组名')}${old.groups ? chip('hallNames','使用大厅分组') : ''}</div>
       <p>支持 2 至 12 组，共 240 人。学号仅用于区分同名。按顺序轮分会依次分到第 1、2 组，分完一轮再从第 1 组开始。</p>
       <button class="textKey" id="rosterSample">下载名单模板 ↓</button>
+      <div class="deskRow">${fileButton('classFile','导入班级 / 课件','.json,.html,.htm')}${chip('classExport','导出全部班级 · 含姓名') }${library.portable?chip('classFolder','打开文件夹'):''}</div>
       </section><section><label>自定义组名 · 用逗号分隔<textarea id="groupNames" autocomplete="off" rows="2" maxlength="400">${esc(names.join('，'))}</textarea></label>
-      <div id="rosterStats" role="status"></div><div id="groupPreview" tabindex="0"></div>${chip('seatDownload','导出分组 CSV · 含姓名 ↓','hidden')}</section></div>`,
+      <div id="rosterStats" role="status"></div><div id="groupPreview" tabindex="0"></div><div class="deskRow">${chip('classAdjust','编辑名单与换组','hidden')}${chip('seatDownload','导出分组 CSV · 含姓名 ↓','hidden')}</div></section></div></div>`,
       [['取消', prepare], ['使用分组', () => {
         try {
           if (pending) throw Error('请先预览新分组，或选择只用组名');
@@ -346,22 +375,26 @@ export function createClassroom(host) {
     const resetNames = () => { $('groupNames').value = teamLabels(count).join('，'); };
     function preview(summary = '') {
       $('rosterStats').textContent = groups ? `${groups.flat().length} 人 · ${count} 组 ${summary}` : '按组作答，不显示个人姓名';
-      $('seatDownload').hidden = !groups;
+      $('classAdjust').hidden = $('seatDownload').hidden = !groups;
       $('groupPreview').innerHTML = groups ? groups.map((g,i)=>`<div><b>${i+1} 组 · ${g.length} 人</b> ${g.map((n,j)=>`${j+1}. ${esc(n)}`).join('　')}</div>`).join('') : '';
       go.disabled = pending = false; showError('');
     }
     function invalidate() {
       go.disabled = pending = true;
-      $('seatDownload').hidden = true;
+      $('classAdjust').hidden = $('seatDownload').hidden = true;
       $('groupPreview').replaceChildren();
       $('rosterStats').textContent = '名单已更改，请选择打乱或按顺序轮分。';
     }
+    // A confirmed group may have 32-character display names and literal header words.
+    // Reassign by unique seat IDs to avoid sending these names through the sheet parser.
+    const groupedRows=()=>({seats:groups.flat()});
     function shuffle(ordered = false) {
       invalidate();
       try {
         const data = raw || $('deskPaste').value.trim().split(/\r?\n/).map(line => line.split(/[\t，,]/));
-        const result = splitRoster(data,count,ordered ? null : Math.random);
-        groups = result.groups;
+        const lines=data.seats ? data.seats.map((_,i)=>[String(i)]) : data;
+        const result = splitRoster(lines,count,ordered ? null : Math.random);
+        groups = data.seats ? result.groups.map(g=>g.map(id=>data.seats[+id])) : result.groups;
         preview(`· 重复 ${result.duplicate} · 空行 ${result.empty} · 超长或异常 ${result.skipped}`);
       } catch (e) { showError(e.message); }
     }
@@ -369,15 +402,15 @@ export function createClassroom(host) {
     $('deskPaste').oninput = () => { cancel(); raw = null; invalidate(); };
     $('deskCount').onchange = () => {
       count = +$('deskCount').value; resetNames();
-      if (groups && !raw && !$('deskPaste').value) raw = groups.flat().map(v => [v]);
+      if (groups && !raw && !$('deskPaste').value) raw = groupedRows();
       if (raw || $('deskPaste').value.trim()) shuffle(); else { groups = null; preview(); }
     };
     $('deskShuffle').onclick = () => {
-      if (!raw && !$('deskPaste').value.trim() && groups && !pending) raw = groups.flat().map(v => [v]);
+      if (!raw && !$('deskPaste').value.trim() && groups && !pending) raw = groupedRows();
       cancel(); shuffle();
     };
     $('deskOrder').onclick = () => {
-      if (!raw && !$('deskPaste').value.trim() && groups && !pending) raw = groups.flatMap((_,i)=>groups[i].map((v,j)=>[v,j*groups.length+i])).sort((a,b)=>a[1]-b[1]);
+      if (!raw && !$('deskPaste').value.trim() && groups && !pending) raw = {seats:groups.flatMap((_,i)=>groups[i].map((v,j)=>[v,j*groups.length+i])).sort((a,b)=>a[1]-b[1]).map(pair=>pair[0])};
       cancel(); shuffle(true);
     };
     if ($('borrowRoster')) $('borrowRoster').onchange = () => {
@@ -401,9 +434,112 @@ export function createClassroom(host) {
       cancel(); raw = null; $('deskPaste').value = ''; groups = old.groups.map(g => [...g]); count = groups.length;
       $('deskCount').value = count; resetNames(); preview();
     };
+    const shelf=library.classes;
+    let selected=matchingClass(profile.groups,profile.names);
+    const classTitle=$('classTitle'), picker=$('classPicker');
+    const status=msg=>{ $('classNotice').textContent=msg || shelf.note; };
+    const snapshot=()=>JSON.stringify([classTitle.value,$('groupNames').value,groups,count,pending,$('deskPaste').value]);
+    let baseline;
+    const canReplace=()=>baseline===snapshot() || confirm('切换后会放弃当前未保存的分组和班级名。继续吗？');
+    function refreshClasses(message='') {
+      const index=shelf.items.indexOf(selected);
+      picker.innerHTML=list([['','本次分组'],...shelf.items.map((c,i)=>[i,c.title+' · '+c.groups.flat().length+' 人'])],index<0?'':index);
+      classTitle.value=selected?.title || '';
+      $('classRemove').disabled=index<0;
+      $('classExport').disabled=!shelf.items.length;
+      status(message);
+      baseline=snapshot();
+    }
+    function loadClass(item,message) {
+      selected=item;
+      cancel(); raw=null; $('deskPaste').value='';
+      groups=item?.groups.map(g=>g.slice()) || null;
+      count=groups?.length || profile.plan.teams;
+      $('deskCount').value=count;
+      $('groupNames').value=(item?.names || teamLabels(count)).join('，');
+      preview();
+      refreshClasses(message);
+    }
+    function currentData() {
+      if (pending) throw Error('请先预览新分组。');
+      const names=$('groupNames').value.split(/[\n,，、]/).map(n=>n.trim());
+      validateTeams(names,groups,count);
+      return {title:classTitle.value,names,groups};
+    }
+    picker.onchange=()=>{
+      const next=picker.value;
+      if(canReplace())loadClass(shelf.items[next]);
+      else picker.value=selected?String(shelf.items.indexOf(selected)):'';
+    };
+    $('classNew').onclick=()=>{if(canReplace()){loadClass(null);classTitle.focus();}};
+    $('classSave').onclick=()=>{
+      try {
+        if(!groups || pending) throw Error('请先导入或粘贴学生名单，预览分组后再保存。');
+        if(!classTitle.value.trim()) {classTitle.focus();throw Error('请填写班级名称。');}
+        selected=shelf.save(selected,currentData());
+        showError('');
+        refreshClasses('已保存「'+selected.title+'」 · '+groups.flat().length+' 人。'+shelf.note);
+      } catch(e){showError(e.message);}
+    };
+    $('classRemove').onclick=()=>{
+      if(!selected || !confirm('从已保存班级中删除「'+selected.title+'」？未保存的修改将丢失。已应用的课堂、导出文件和本地备份不受影响。'))return;
+      try{shelf.remove(selected);loadClass(null,'已删除该班。要清除本节名单，请使用「清场换班」。');}
+      catch(e){showError(e.message);}
+    };
+    $('classExport').onclick=()=>downloadPlan(shelf.serialize(),'全部已存班级-含姓名');
+    fileInput('classFile',async f=>JSON.parse(await library.courseData(f)),data=>{
+      const n=data?.classes?.length;
+      if(!n) throw Error('请选择已导出的班级文件或含名单的课件。');
+      if(!confirm('追加 '+n+' 个班级，重名自动编号。'+shelf.note+' 当前未保存的编辑将被替换，继续吗？'))return;
+      const added=shelf.append(data);
+      loadClass(added[0],'已追加 '+added.length+' 个班级，原有班级保留。');
+    });
+    if($('classFolder'))$('classFolder').onclick=()=>{if(!window.starfighterClasses.open())showError('无法打开课堂数据文件夹。');};
+    $('classAdjust').onclick=()=>{
+      try {
+        const data=currentData();
+        if(!groups)return;
+        const editor=$('classEditor');
+        editor.hidden=false;
+        editor.innerHTML='<p>每行一人，可直接增删或更名。选中连续几行姓名后点「移动选中」，可批量换组。</p>'+
+          '<div class="deskRow"><label for="classTarget">移到</label><select id="classTarget">'+list(data.names.map((name,i)=>[i,name]),0)+'</select>'+
+          chip('classMove','移动选中')+'</div><div class="classGrid">'+groups.map((g,i)=>
+          '<label>'+esc(data.names[i])+'<textarea rows="5" autocomplete="off" spellcheck="false" data-group="'+i+'">'+esc(g.join('\n'))+'</textarea></label>').join('')+
+          '</div><div class="deskRow">'+chip('classCancel','取消调整')+chip('classApply','应用调整')+'</div>';
+        const inputs=all('#classEditor textarea');
+        let focus;
+        for(const el of inputs)el.onfocus=()=>{focus=el;};
+        const lines=s=>s.split('\n').map(v=>v.trim()).filter(Boolean);
+        $('classMove').onclick=()=>{
+          const to=inputs[+$('classTarget').value];
+          if(!focus || focus.selectionStart===focus.selectionEnd || focus===to) return showError('请选择要移动的姓名，并选择不同的目标组。');
+          const start=focus.value.lastIndexOf('\n',focus.selectionStart-1)+1;
+          const end=focus.value.indexOf('\n',focus.selectionEnd-1);
+          const names=lines(focus.value.slice(start,end<0?undefined:end));
+          to.value=[...lines(to.value),...names].join('\n');
+          focus.value=lines(focus.value.slice(0,start)+(end<0?'':focus.value.slice(end+1))).join('\n');
+          showError('');
+        };
+        const form=$('classForm');
+        form.hidden=true;go.disabled=true;showError('');
+        function done(){form.hidden=false;editor.hidden=true;editor.replaceChildren();go.disabled=false;showError('');}
+        $('classCancel').onclick=done;
+        $('classApply').onclick=()=>{
+          try {
+            const next=inputs.map(el=>lines(el.value));
+            validateTeams(data.names,next,count);
+            groups=next;raw=null;$('deskPaste').value='';
+            done(); preview('· 已调整，点「保存班级」可留到下次使用。');
+          } catch(e){showError(e.message);}
+        };
+        $('body').scrollTop=0;
+      } catch(e){showError(e.message);}
+    };
     preview();
+    refreshClasses();
   }
-  function bankPicker() {
+  function bankPicker(resume) {
+    if (resume instanceof Event) resume=null;
     const old = host.sources();
     let picked = null;
     const saved = profiles.filter(x => x.data.rows);
@@ -413,23 +549,36 @@ export function createClassroom(host) {
     screen('BANK','选择课堂题库',`<div class="editSplit"><section><div class="presetGrid bankShelf">${options.map(([id,title,n])=>`<button data-subject="${id}" aria-pressed="${!profile.rows && +id===profile.plan.subject && !profile.needsBank}"><b>${esc(title)}</b><small>${n} 题</small></button>`).join('')}</div></section>
       <section><div class="deskRow">${fileButton('courseFile','导入 Excel / CSV')}${chip('bankSample','下载模板 ↓')}</div>
       <p>首张表依次填写题干、正确答案、三个干扰项、解析和题型。支持单选与判断题。单文件上限 5 MB。</p>
-      <div id="coursePreview" role="status"></div></section></div>`,
-      [['取消',prepare],['使用题库',() => {
-        if (!picked) return;
-        profile.plan.subject = picked.subject; profile.rows = picked.rows; profile.previous = picked.previous || null;
-        profile.needsBank = false; prepare('题库已更新');
-      },true]],prepare);
+      <button class="plainKey" id="courseManage">题库管理 · 导入课件</button>
+      <div id="coursePreview" role="status"></div>
+      <div id="keepCourse" hidden>${library.portable?'使用后自动保存到游戏文件 / 课堂数据':library.standalone?'独立课件请下载新 HTML 保存':'<label class="switch"><input type="checkbox" id="keepInClass">保存到此浏览器，清场后仍保留</label>'}</div></section></div>`,
+      [['取消',prepare],['使用题库',()=>apply(picked),true]],prepare);
+    function apply(choice) {
+      if (!choice) return;
+      const {rows,previous,subject,name}=choice;
+      if (rows && !previous) {
+        try {library.accept(rows,name,$('keepInClass')?.checked);}
+        catch(e){showError(e.message);return;}
+        host.useInHall(rows);
+      }
+      profile.plan.subject=subject;profile.rows=rows;profile.previous=previous || null;
+      profile.needsBank=false;
+      prepare(rows && !previous?'题库已更新，大厅也可使用。':'题库已更新');
+    }
     const go = $('modalActions').lastElementChild;
-    function select(rows, subject = 0, warnings = [], previous = null) {
+    function select(rows, subject = 0, warnings = [], previous = null, name = "") {
       const data = rows || banks.flatMap((b,i)=> !subject || i + 1 === subject ? b[1] : []);
-      picked = data.length ? { rows, subject, previous } : null;
+      picked = data.length ? { rows, subject, previous, warnings, name } : null;
+      $('keepCourse').hidden=!rows || !data.length || !!previous || !!library.find(rows)?.saved;
+      if($('keepInClass')) $('keepInClass').checked=false;
+      $('courseManage').textContent=rows && data.length ? '查看全部 '+data.length+' 题 · 编辑与导出　›' : '题库管理 · 导入课件　›';
       go.disabled = !picked;
       $('coursePreview').innerHTML = `<strong>可用 ${data.length} 题 · 跳过 ${warnings.length} 行</strong>` + warnings.slice(0,8).map(w=>`<p>${esc(w)}</p>`).join('') +
         data.slice(0,3).map((r,i)=>`<p>${i+1}. ${esc(r[0])}</p>`).join('');
     }
-    function unselect() { picked = null; go.disabled = true; $('coursePreview').replaceChildren(); for (const b of all('[data-subject]')) b.setAttribute('aria-pressed','false'); }
-    const cancel = fileInput('courseFile', worksheet, data => {
-      const {rows, warnings} = normalizeRows(data); select(rows,0,warnings);
+    function unselect() { $('keepCourse').hidden=true; $('courseManage').textContent='题库管理 · 导入课件　›'; picked = null; go.disabled = true; $('coursePreview').replaceChildren(); for (const b of all('[data-subject]')) b.setAttribute('aria-pressed','false'); }
+    const cancel = fileInput('courseFile', async file=>({name:library.baseName(file.name),data:await worksheet(file)}), ({name,data}) => {
+      const {rows, warnings} = normalizeRows(data); select(rows,0,warnings,null,name);
     }, unselect);
     for (const button of all('[data-subject]')) button.onclick = () => {
       cancel(); unselect(); button.setAttribute('aria-pressed','true'); showError('');
@@ -439,7 +588,21 @@ export function createClassroom(host) {
       else select(null, +key);
     };
     $('bankSample').onclick = () => downloadCsv('星穹战机-课堂题库模板.csv',sample);
-    if (profile.needsBank) unselect(); else select(profile.rows,profile.plan.subject,[],profile.previous);
+    $('courseManage').onclick=()=>{
+      cancel();
+      const initial=picked;
+      const pin=$('keepInClass')?.checked;
+      library.open({
+        rows:initial?.rows, name:initial?.name, subject:initial?.subject, warnings:initial?.warnings, pin,
+        back:(updated=initial && {...initial,pin})=>bankPicker(updated),
+        apply:(rows,builtin,index)=>apply({rows:builtin?null:rows,subject:index||0,
+          previous:rows===initial?.rows?initial.previous:null}),
+      });
+    };
+    if(resume){
+      select(resume.rows,resume.subject,resume.warnings,resume.previous,resume.name);
+      if($('keepInClass'))$('keepInClass').checked=!!resume.pin;
+    }else if (profile.needsBank) unselect(); else select(profile.rows,profile.plan.subject,[],profile.previous);
   }
   function files() {
     let candidate = null;

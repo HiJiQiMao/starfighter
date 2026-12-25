@@ -1,5 +1,5 @@
 'use strict';
-const {app,BrowserWindow,session}=require('electron');
+const {app,BrowserWindow,session,ipcMain,shell}=require('electron');
 const path=require('node:path'),fs=require('node:fs');
 const title='星穹战机';
 const selfTest=process.argv.includes('--nova-sunchase-check');
@@ -12,11 +12,32 @@ if(selfTest){setTimeout(()=>{console.error('Startup check timed out');app.exit(2
 const base=fs.existsSync(path.join(__dirname,'index.html'))?__dirname:path.join(__dirname,'..');
 const index=path.join(base,'index.html');
 let main;
+const {pathToFileURL}=require('node:url');
+const folder=path.join(app.isPackaged?path.resolve(__dirname,'../../..'):base,'课堂数据');
+for (const channel of ['banks','classes']){
+ const store=require('./portable.cjs').createStore(folder,channel==='classes');
+ ipcMain.on('starfighter:'+channel,(event,action,value)=>{
+  let reply=null;
+  try {
+    if(main && event.sender===main.webContents && event.senderFrame===main.webContents.mainFrame &&
+       event.senderFrame.url===pathToFileURL(index).href){
+      if(action==='read')reply=store.read();
+      if(action==='save')reply=store.save(value);
+      if(action==='open'){
+        fs.mkdirSync(folder,{recursive:true});
+        shell.openPath(folder).catch(()=>{});
+        reply=true;
+      }
+    }
+  } catch {reply=null;}
+  event.returnValue=reply;
+});
+}
 if(!app.requestSingleInstanceLock())app.quit();
 else{
  app.on('second-instance',()=>{if(main){if(main.isMinimized())main.restore();main.focus()}});
  function openGame(){
-  main=new BrowserWindow({title,show:!testing&&!selfTest,width:1366,height:768,useContentSize:true,minWidth:820,minHeight:540,backgroundColor:'#101a39',autoHideMenuBar:true,icon:path.join(__dirname,'icon.png'),webPreferences:{session:selfTest?session.fromPartition('check'):session.defaultSession,nodeIntegration:false,contextIsolation:true,sandbox:true,webviewTag:false,backgroundThrottling:!testing&&!selfTest,devTools:testing}});
+  main=new BrowserWindow({title,show:!testing&&!selfTest,width:1366,height:768,useContentSize:true,minWidth:820,minHeight:540,backgroundColor:'#101a39',autoHideMenuBar:true,icon:path.join(__dirname,'icon.png'),webPreferences:{preload:path.join(__dirname,'preload.cjs'),session:selfTest?session.fromPartition('check'):session.defaultSession,nodeIntegration:false,contextIsolation:true,sandbox:true,webviewTag:false,backgroundThrottling:!testing&&!selfTest,devTools:testing}});
   main.removeMenu();
   const page=main.webContents;
   page.setWindowOpenHandler(()=>({action:'deny'}));

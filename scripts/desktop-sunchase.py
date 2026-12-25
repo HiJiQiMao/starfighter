@@ -15,7 +15,7 @@ RUNTIMES = {
     'windows': ('45.4.1', 'win32-x64', '2ba6223afa9121f42831fefe92c434334907540165294fc56697449d12e7cfe9'),
     'win7': ('22.3.27', 'win32-ia32', '1119ac7112590cb9c10a8c9b0bb5be65c0e11648a4f1311e6b7a5a00e497c2ce'),
 }
-APP_FILES = [GAME, ROOT / 'desktop/package.json', ROOT / 'desktop/main.cjs', ROOT / 'desktop/check.cjs', ROOT / 'desktop/icon.png']
+APP_FILES = [GAME, ROOT / 'desktop/package.json', ROOT / 'desktop/main.cjs', ROOT / 'desktop/check.cjs', ROOT / 'desktop/preload.cjs', ROOT / 'desktop/portable.cjs', ROOT / 'desktop/icon.png']
 
 def sha(path):
     h = hashlib.sha256()
@@ -86,6 +86,7 @@ def make_windows(target, supplied, output):
             bundle.write(launcher, APP + LAUNCHER)
             bundle.write(ROOT / 'desktop/windows-guide.txt', FILES + '说明/使用说明.txt')
             bundle.write(ROOT / 'README.md', FILES + '说明/README.md')
+            bundle.writestr(FILES + '课堂数据/说明.txt','在游戏中使用或保存自选题库后，这里会生成随身题库.json。保存班级后会生成随身班级.json。两个文件各自保留上一次的 .备份.json。班级文件及备份含姓名，请勿公开分享。换电脑请退出游戏后复制整个星穹战机文件夹。请勿公开个人题库。')
             for entry in raw.infolist():
                 if entry.is_dir() or entry.filename == 'resources/default_app.asar':
                     continue
@@ -125,7 +126,7 @@ def make_html(output):
 def make_source(output):
     tracked = subprocess.check_output(['git', 'ls-files', '--cached', '-z'], cwd=ROOT).decode().split('\0')
     include = [item for item in tracked if item and not item.startswith('test-out/') and not item.endswith('.zip')]
-    for item in ('desktop/package.json', 'desktop/main.cjs', 'desktop/check.cjs', 'desktop/icon.png', 'desktop/LauncherWin7.c', 'desktop/windows-guide.txt', 'scripts/desktop-sunchase.py'):
+    for item in ('desktop/package.json', 'desktop/main.cjs', 'desktop/check.cjs', 'desktop/preload.cjs', 'desktop/portable.cjs', 'desktop/icon.png', 'desktop/LauncherWin7.c', 'desktop/windows-guide.txt', 'scripts/desktop-sunchase.py'):
         if item not in include:
             include.append(item)
     with ZipFile(output, 'w', ZIP_DEFLATED, compresslevel=9) as archive:
