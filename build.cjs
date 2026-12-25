@@ -1,8 +1,26 @@
 const fs = require('node:fs');
+const { execFileSync } = require('node:child_process');
 const esbuild = require('esbuild');
 const text = (path) => fs.readFileSync(path, 'utf8');
-const data = (name) =>
-  `data:${name.endsWith('woff2') ? 'font/woff2' : name.endsWith('.svg') ? 'image/svg+xml' : 'image/webp'};base64,${fs.readFileSync('art/' + name).toString('base64')}`;
+const portraitAsPng = (name) => {
+  try {
+    const b64 = execFileSync(
+      'python',
+      [
+        '-c',
+        'import base64,io,sys;from PIL import Image;im=Image.open(sys.argv[1]);b=io.BytesIO();im.save(b,"PNG",optimize=True);sys.stdout.write(base64.b64encode(b.getvalue()).decode("ascii"))',
+        'art/' + name,
+      ],
+      { encoding: 'ascii', windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
+    ).trim();
+    if (b64) return 'data:image/png;base64,' + b64;
+  } catch {}
+  return 'data:image/webp;base64,' + fs.readFileSync('art/' + name).toString('base64');
+};
+const data = (name) => {
+  if (/^nova\d\d\.webp$/.test(name)) return portraitAsPng(name);
+  return `data:${name.endsWith('woff2') ? 'font/woff2' : name.endsWith('.svg') ? 'image/svg+xml' : 'image/webp'};base64,${fs.readFileSync('art/' + name).toString('base64')}`;
+};
 const js = esbuild.buildSync({
   entryPoints: ['game.js'],
   bundle: true,

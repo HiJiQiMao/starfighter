@@ -1026,7 +1026,7 @@ function start(which = 'normal') {
   changePhase('play');
   $('home').hidden = true;
   $('flight').hidden = false;
-  $('avatar').style.backgroundImage = `url(${all('.pilot img')[pilot].src})`;
+  $('avatar').style.backgroundImage = `url("${all('.pilot img')[pilot].src}")`;
   text('callsign', pilots[pilot].name);
   text('spell', pilots[pilot].spell);
   $('correctBox').hidden = !game.quiz;
@@ -1434,7 +1434,7 @@ function cutin(name, hero = pilot, tail = '') {
   art.classList.toggle('underQuiz', untilQuestion <= (duration / 1000 + 0.1) * (playback?.speed || 1));
   art.hidden = false;
   art.style.setProperty('--trim', pilots[hero].color);
-  art.firstElementChild.style.backgroundImage = `url(${all('.pilot img')[hero].src})`;
+  art.firstElementChild.style.backgroundImage = `url("${all('.pilot img')[hero].src}")`;
   art.querySelector('small').textContent = pilots[hero].name + '    /    NOVA';
   art.querySelector('b').textContent = name;
   art.querySelector('em').textContent = tail;
