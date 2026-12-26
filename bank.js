@@ -1,57 +1,44 @@
-// Read the first worksheet only. Keep classroom content in memory for this tab.
+import schema from './desktop/question-schema.cjs';
+import { rawQuestionRows } from './questions.js';
 const val = (x) => String(x ?? '').trim();
 export function normalizeRows(input) {
-  const rows = [],
-    seen = new Set(),
-    warnings = [];
+  const rows = [], seen = new Set(), warnings = [];
+  if (!Array.isArray(input)) throw Error('题库应为表格行数组');
   if (input.length > 2500) throw Error('请把表格分成每份不超过 2,499 道题的文件。');
-  for (const [n, line] of input.entries()) {
-    const cells = Array.from({ length: 8 }, (_, i) => val(line[i]));
-    if (!cells.some(Boolean)) continue;
-    const [q, a, b, c, d, ex, type] = cells;
-    if (n < 3 && /^(题目|题干|问题)(?:[（(]必填[）)])?$/.test(q) && /^(正确答案|答案|正解)(?:[（(]必填[）)])?$/.test(a)) continue;
-    const wrong = Array.from(new Set([b, c, d].filter((s) => s && s !== a)));
-    const bad = (msg) => warnings.push(`第 ${n + 1} 行 · ${msg}`);
-    if (type && !/^(单选题?|选择题?|判断题?|单项选择题?|判断正误)$/.test(type)) {
-      bad('仅支持文字单选或判断题');
-      continue;
+  for (const [n,line] of input.entries()) {
+    try {
+      if (!Array.isArray(line)) throw Error('题目格式不正确');
+      const cells = Array.from({length:8},(_,i)=>val(line[i]));
+      if (!cells.some(Boolean)) continue;
+      const [q,a] = cells;
+      if (n < 3 && /^(题目|题干|问题)(?:[（(]必填[）)])?$/.test(q) && /^(正确答案|答案|正解)(?:[（(]必填[）)])?$/.test(a)) continue;
+      if (/^SFIMG1:\d+$/.test(cells[7])) {
+        const chunks=Number(cells[7].slice(7));
+        if (chunks<1 || chunks>18 || line.length<8+chunks) throw Error('配图续列不完整');
+        cells[7]=line.slice(8,8+chunks).map(val).join('');
+      }
+      const row=schema.normalizeQuestion(cells);
+      if(seen.has(q))throw Error('重复题目');
+      seen.add(q); rows.push(row);
+    } catch (e) {
+      warnings.push(`第 ${n + 1} 行 · ${e.message}`);
     }
-    if (!q || !a) {
-      bad('缺少题干或正确答案');
-      continue;
-    }
-    if (!wrong.length && /判断/.test(type)) {
-      const pairs = [
-        ['是', '否'],
-        ['正确', '错误'],
-        ['对', '错'],
-        ['√', '×'],
-        ['✔', '✘'],
-        ['✓', '✗'],
-        ['TRUE', 'FALSE'],
-        ['true', 'false'],
-        ['True', 'False'],
-      ];
-      const pair = pairs.find((p) => p.includes(a));
-      if (pair) wrong.push(pair.find((x) => x !== a));
-    }
-    if (!wrong.length) {
-      bad('请至少填写一个不同的干扰项');
-      continue;
-    }
-    if (q.length > 120 || [a, ...wrong].some((x) => x.length > 48)) {
-      bad('题干限 120 字，每个选项限 48 字');
-      continue;
-    }
-    if (seen.has(q)) {
-      bad('重复题目');
-      continue;
-    }
-    seen.add(q);
-    rows.push([q, a, wrong[0], wrong[1] || '', wrong[2] || '', ex.slice(0, 500)]);
   }
   if (rows.length > 2499) throw Error('请把表格分成每份不超过 2,499 道题的文件。');
-  return { rows, warnings };
+  return {rows,warnings};
+}
+// Quick import accepts the same JSON data as the editor. Multiple named decks
+// belong in the editor so that no question bank is silently discarded.
+export async function questionSheet(file) {
+  if(!/\.json$/i.test(file?.name))return worksheet(file);
+  if(!file.size || file.size>32*1024*1024)throw Error('JSON 不能为空或超过 32 MB');
+  let data;
+  try {data=JSON.parse((await file.text()).replace(/^\uFEFF/,''));}catch{throw Error('无法读取题库 JSON');}
+  if(data?.format==='starfighter.banks'){
+    if(data.version!==1 || !Array.isArray(data.banks) || data.banks.length!==1)throw Error('请通过题库管理导入含多份题库的完整课件。');
+    data=data.banks[0];
+  }
+  return rawQuestionRows(data);
 }
 // Only the parser bundled by build.cjs is executable. Uploaded workbooks stay data.
 export function spreadsheet() {
@@ -75,12 +62,13 @@ export function spreadsheet() {
 export async function worksheet(file) {
   if (!file || !file.size) throw Error('请选择有内容的文件');
   if (!/\.(xlsx|csv|xls|tsv)$/i.test(file.name)) throw Error('请选择 Excel 或 CSV 表格');
-  if (file.size > 5 * 1024 * 1024) throw Error('文件不能超过 5 MB');
+  const textDeck=/\.(csv|tsv)$/i.test(file.name);
+  if (file.size > (textDeck ? 32 : 5) * 1024 * 1024) throw Error(textDeck?'含图表格过大，请拆分为每份不超过 32 MB 的文件':'文件不能超过 5 MB');
   const lib = spreadsheet();
   const data = await file.arrayBuffer();
   let book;
   try {
-    const plain = /\.(csv|tsv)$/i.test(file.name);
+    const plain = textDeck;
     let content = data;
     if (plain) {
       try {
@@ -101,7 +89,7 @@ export async function worksheet(file) {
     if (!sheet?.['!ref']) throw Error();
     let range = lib.utils.decode_range(sheet['!ref']);
     range.s.r = range.s.c = 0;
-    range.e.c = Math.min(7, range.e.c);
+    range.e.c = Math.min(25, range.e.c); // Eight ordinary columns, plus optional XLSX image chunks.
     // Do not silently drop names or questions after a large block of empty cells.
     if (range.e.r > 2499 || (sheet['!fullref'] && lib.utils.decode_range(sheet['!fullref']).e.r > 2499))
       throw new RangeError('首张工作表超过 2,500 行，请删除空白行或拆分后导入。');
@@ -140,7 +128,7 @@ export const sample = [
   ],
 ];
 export function splitRoster(lines, n = 4, random = Math.random) {
-  const names = [];
+  const names = [], studentIds=[];
   let seen = new Set(),
     duplicate = 0,
     skipped = 0, empty = 0, invalid = 0;
@@ -160,7 +148,7 @@ export function splitRoster(lines, n = 4, random = Math.random) {
       duplicate++;
       continue;
     }
-    names.push(name);
+    names.push(name);studentIds.push(id);
     seen.add(key);
   }
   if (names.length < n) throw Error(`识别出 ${names.length} 位学生，请减少分组数量或检查表格。`);
@@ -178,11 +166,12 @@ export function splitRoster(lines, n = 4, random = Math.random) {
     }
     disambiguate.set(v, suffix);
   }
+  const numbers=names.flatMap((name,i)=>studentIds[i]?[[name,studentIds[i]]]:[]);
   for (let i = names.length - 1; random && i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [names[i], names[j]] = [names[j], names[i]];
   }
   const groups = Array.from({ length: n }, () => []);
   names.forEach((name, i) => groups[i % n].push(name));
-  return { groups, duplicate, skipped, empty, invalid };
+  return { groups, duplicate, skipped, empty, invalid, numbers };
 }

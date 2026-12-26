@@ -1,7 +1,7 @@
 """Build Starfighter offline HTML and portable Windows packages."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
-import argparse, hashlib, json, os, shutil, struct, subprocess, tempfile, urllib.request
+import argparse, hashlib, json, os, shutil, struct, subprocess, sys, tempfile, urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
 VERSION = json.loads((ROOT / 'package.json').read_text('utf8'))['version']
@@ -15,7 +15,7 @@ RUNTIMES = {
     'windows': ('45.4.1', 'win32-x64', '2ba6223afa9121f42831fefe92c434334907540165294fc56697449d12e7cfe9'),
     'win7': ('22.3.27', 'win32-ia32', '1119ac7112590cb9c10a8c9b0bb5be65c0e11648a4f1311e6b7a5a00e497c2ce'),
 }
-APP_FILES = [GAME, ROOT / 'desktop/package.json', ROOT / 'desktop/main.cjs', ROOT / 'desktop/check.cjs', ROOT / 'desktop/preload.cjs', ROOT / 'desktop/portable.cjs', ROOT / 'desktop/icon.png']
+APP_FILES = [GAME, ROOT / 'desktop/package.json', ROOT / 'desktop/main.cjs', ROOT / 'desktop/check.cjs', ROOT / 'desktop/preload.cjs', ROOT / 'desktop/portable.cjs', ROOT / 'desktop/question-schema.cjs', ROOT / 'desktop/hangar-schema.cjs', ROOT / 'desktop/icon.png']
 
 def sha(path):
     h = hashlib.sha256()
@@ -124,20 +124,34 @@ def make_html(output):
     print('Wrote', output, output.stat().st_size, sha(output), flush=True)
 
 def make_source(output):
-    tracked = subprocess.check_output(['git', 'ls-files', '--cached', '-z'], cwd=ROOT).decode().split('\0')
-    include = [item for item in tracked if item and not item.startswith('test-out/') and not item.endswith('.zip')]
-    for item in ('desktop/package.json', 'desktop/main.cjs', 'desktop/check.cjs', 'desktop/preload.cjs', 'desktop/portable.cjs', 'desktop/icon.png', 'desktop/LauncherWin7.c', 'desktop/windows-guide.txt', 'scripts/desktop-sunchase.py'):
-        if item not in include:
-            include.append(item)
+    # The product must remain rebuildable from an unpacked source archive or
+    # before the first commit of an upgrade. Avoid collecting arbitrary untracked
+    # files, temporary data or private rosters from the development directory.
+    sys.path.insert(0,str(ROOT))
+    try:
+        from release import FILES as required, verify
+        verify()
+    finally:
+        sys.path.pop(0)
+    include=set(required)
+    include.update(p for p in ('teacher-kit/quick.py','teacher-kit/quick.htm') if (ROOT/p).is_file())
+    if (ROOT/'.git').exists():
+        tracked=subprocess.check_output(['git','ls-files','--cached','-z'],cwd=ROOT).decode().split('\0')
+        include.update(item for item in tracked if item and not item.startswith(('test-out/', 'release/', '课堂数据/'))
+                       and not item.endswith(('.zip','.tmp')) and (ROOT/item).is_file())
+    output.parent.mkdir(parents=True,exist_ok=True)
     with ZipFile(output, 'w', ZIP_DEFLATED, compresslevel=9) as archive:
         prefix = NAME + '-源码版/'
-        for item in sorted(set(include)):
+        for item in sorted(include):
             path = ROOT / item
-            if path.is_file():
-                archive.write(path, prefix + item)
+            if path.is_symlink() or not path.resolve().is_relative_to(ROOT):
+                raise ValueError(item)
+            archive.write(path, prefix + item)
     with ZipFile(output) as archive:
-        assert archive.testzip() is None
-    print('Wrote', output, output.stat().st_size, sha(output), len(set(include)), flush=True)
+        assert archive.testzip() is None and len(archive.namelist())==len(include)
+        for item in required:
+            assert archive.read(prefix + item)==(ROOT/item).read_bytes(),item
+    print('Wrote', output, output.stat().st_size, sha(output), len(include), flush=True)
 
 def main():
     parser = argparse.ArgumentParser()

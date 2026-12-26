@@ -113,13 +113,13 @@ function livery(kind) {
 function paintShader(kind) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
-    uniforms: { markings: { value: livery(kind) }, sun: { value: new T.Vector3(0.4, 0.65, -0.6).normalize() } },
+    uniforms: { dye:{value:new T.Color(0)}, markings: { value: livery(kind) }, sun: { value: new T.Vector3(0.4, 0.65, -0.6).normalize() } },
     vertexShader: `
  attribute vec3 color;attribute float finish;
  varying vec3 n,p,localPos,base;varying vec2 st;varying float gloss;
  void main(){vec4 pt=modelMatrix*vec4(position,1.0);p=pt.xyz;localPos=position;n=mat3(modelMatrix)*normal;st=uv;base=color;gloss=finish;gl_Position=projectionMatrix*viewMatrix*pt;}`,
     fragmentShader: `
- uniform sampler2D markings;uniform vec3 sun;varying vec3 n,p,localPos,base;varying vec2 st;varying float gloss;
+ uniform sampler2D markings;uniform vec3 sun,dye;varying vec3 n,p,localPos,base;varying vec2 st;varying float gloss;
  float grain(vec2 pos){return fract(sin(dot(pos,vec2(12.991,78.431)))*43758.54);}
  void main(){
  vec3 V=normalize(cameraPosition-p),N=normalize(n);if(dot(V,N)<0.)N=-N;
@@ -127,6 +127,11 @@ function paintShader(kind) {
  vec3 paint=base;if(st.x>=0.)paint*=texture2D(markings,st).rgb;
  // Engraved service panels, anti-glare paint, flush fasteners, and contact darkening.
  if(gloss<.85 && !(st.x>.612 && st.x<.88 && st.y>.066 && st.y<.35)){
+  if(dot(dye,dye)>0.){
+   float high=max(paint.r,max(paint.g,paint.b));
+   float chroma=high-min(paint.r,min(paint.g,paint.b));
+   paint=mix(paint,dye*high,smoothstep(.07,.28,chroma)*.94);
+  }
   vec3 L=localPos;L.x=abs(L.x);float z=L.z;
   vec2 panel=vec2((L.x+.28*L.y)*5.,(z-.21*L.x+.28*L.y)*2.08);
   vec2 wall=abs(fract(panel)-.5);

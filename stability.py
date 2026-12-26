@@ -2,7 +2,7 @@
 from pathlib import Path
 import datetime as dt, time, json, hashlib, sys, traceback, os
 from playwright.sync_api import sync_playwright
-root=Path(__file__).resolve().parent;game=next(root.glob('星穹*.html'));dst=root/'test-out'/'stability';dst.mkdir(exist_ok=True,parents=True)
+root=Path(__file__).resolve().parent;game=(root/'星穹战机 3.0.html');dst=root/'test-out'/'stability';dst.mkdir(exist_ok=True,parents=True)
 def digest():return hashlib.sha256(game.read_bytes()).hexdigest()[:12]
 tz=dt.timezone(dt.timedelta(hours=8))
 def now():return dt.datetime.now(tz)

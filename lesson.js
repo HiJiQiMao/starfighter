@@ -1,3 +1,5 @@
+import { policyFor } from './fleet.js';
+import { validRecordedWrong, requiresInput, answerText, makeQuestion } from './questions.js';
 import { timingFor } from './timing.js';
 // Rules shared by the simulator and the offline classroom. No browser storage here.
 import { normalizeRows } from './bank.js';
@@ -24,7 +26,7 @@ export function defaults(type = 'warm') {
     score: 600, speed: type === 'race' ? 100 : 0, streakBonus: 0, target: 80, timeLimit: 300,
     chain: 3, seed: 1, level: 'standard', original: true, lecture: type === 'teach' || type === 'review',
     concealed: true, assist: type === 'race',
-    timing: timingFor('lesson'),
+    timing: timingFor('lesson'), rewards:policyFor(),
   };
 }
 const labels = {type:'课堂模板',mode:'战场',rounds:'每组题数',delay:'每题秒数',goal:'目标',teams:'组数',subject:'科目',score:'基础分',speed:'速度加分',streakBonus:'连对加分',target:'目标正确率',timeLimit:'击破时限',chain:'连续答对题数',seed:'题序编号',level:'难度',original:'原题选项',lecture:'老师揭晓',concealed:'投屏编号',assist:'追赶机会'};
@@ -34,6 +36,7 @@ export function checkPlan(input, subjects = 100) {
   const allowed = { type: Object.keys(blueprints), mode: ['relay','raid'], level: ['gentle','standard','expert'], goal: Object.keys(objectives) };
   for (const key of Object.keys(plan)) {
     const value = input[key];
+    if (key === 'rewards') { plan.rewards=policyFor(value,true);continue; }
     if (key === 'timing') { plan.timing = timingFor('lesson', value, true); continue; }
     if (ranges[key]) {
       const [lo, hi] = ranges[key];
@@ -107,7 +110,7 @@ export function packLesson(profile, includeRows = false, includeRoster = false) 
   const { plan, groups, names, rows, previous } = profile;
   const out = { format: 'nova.lesson', version: 1, plan: checkPlan(plan) };
   if (includeRows && rows) {
-    out.rows = rows.map(r => r.slice(0, 6));
+    out.rows = rows.map(r => r.slice(0, 8));
     if (previous) out.previous = previous;
   }
   if (includeRoster) {
@@ -130,14 +133,14 @@ export function unpackLesson(source, subjects) {
   let rows = null, previous = null;
   if (data.rows != null) {
     if (!Array.isArray(data.rows) || !data.rows.length || data.rows.length > 2499 ||
-      data.rows.some(r => !Array.isArray(r) || r.length < 3 || r.length > 6 || r.some(v => typeof v !== 'string') || (r[5]?.length || 0) > 500)) throw Error('配置中的题库格式错误');
+      data.rows.some(r => !Array.isArray(r) || r.length < 3 || r.length > 8 || r.some(v => typeof v !== 'string') || (r[5]?.length || 0) > 500)) throw Error('配置中的题库格式错误');
     rows = normalizeRows(data.rows).rows;
     if (rows.length !== data.rows.length) throw Error('配置中有无效或重复的题目');
     if (data.previous != null) {
       if (!Array.isArray(data.previous) || data.previous.length > rows.length) throw Error('上次作答分布无效');
       previous = data.previous.map((item, i) => {
         if (!item || ![item.n, item.correct].every(x => Number.isInteger(x) && x >= 0 && x <= 10000) || item.correct > item.n ||
-          !Array.isArray(item.wrong) || item.wrong.length > 3 || item.wrong.some(v => !Array.isArray(v) || v.length !== 2 || !v[0] || !rows[i].slice(2, 5).includes(v[0]) || !Number.isInteger(v[1]) || v[1] < 1 || v[1] > item.n)) throw Error('上次答题分布有误');
+          !Array.isArray(item.wrong) || item.wrong.length > (requiresInput(rows[i]) ? 480 : 3) || item.wrong.some(v => !Array.isArray(v) || v.length !== 2 || !v[0] || !validRecordedWrong(rows[i],v[0]) || !Number.isInteger(v[1]) || v[1] < 1 || v[1] > item.n)) throw Error('上次答题分布有误');
         if (new Set(item.wrong.map(v => v[0])).size !== item.wrong.length || item.wrong.reduce((n, v) => n + v[1], item.correct) > item.n) throw Error('上次误选次数与答题数不符');
         return { n: item.n, correct: item.correct, wrong: item.wrong.map(([a, n]) => [a, n]) };
       });
@@ -297,9 +300,11 @@ export function reviewCards(records, stats) {
     for (const option of entry.choices) offered.get(id).add(option);
   }
   return stats.missed.map(item => ({
-    prompt:item.row[0], answer:item.row[1], explanation:item.row[5] || '',
+    prompt:item.row[0], answer:answerText(item.row), explanation:item.row[5] || '',
+    ...(item.row[7] ? {image:item.row[7]} : {}),
+    ...(requiresInput(item.row) ? {exercise:makeQuestion({row:item.row},true,seedRandom(7241))} : {}),
     total:item.n, correct:item.correct, timeout:item.timeout,
-    options:[...offered.get(item.row[0])].map(text => ({
+    options:requiresInput(item.row) ? [] : [...offered.get(item.row[0])].map(text => ({
       text, count:text === item.row[1] ? item.correct : item.choices.get(text) || 0,
     })),
   }));
@@ -307,6 +312,7 @@ export function reviewCards(records, stats) {
 export function reviewProfile(s, stats, extraRows = []) {
   const plan = defaults('review');
   plan.timing = timingFor('lesson', s.timing);
+  plan.rewards=policyFor(s.lesson?.rewards);
   plan.teams = s.members.length;
   plan.seed = newSeed();
   const rows = stats.missed.map(item => item.row);

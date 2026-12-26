@@ -8,6 +8,7 @@ export class FlightTrace {
     this.levels = levels.slice();
     this.options = { ...options };
     this.pages = [];
+    this.responses = new Map();
     this.size = this.duration = 0;
     this.full = false;
   }
@@ -22,7 +23,10 @@ export class FlightTrace {
   input(name, value = 0) {
     const index=commands.indexOf(name);
     if (index<0) throw Error('未知飞行操作');
-    this.put(-index-1, value);
+    if (name==='answer' && typeof value==='string') {
+      if (!this.full) this.responses.set(this.size,value);
+      this.put(-index-1,0);
+    } else this.put(-index-1, value);
   }
   step(dt, dir) {
     if (this.full) return;
@@ -46,7 +50,7 @@ export class FlightTrace {
         while(index<this.size) {
           const data = this.pages[Math.floor(index/pageSize)], i = fields*(index%pageSize);
           const code = data[i], value = data[i+1];
-          if (code < 0) g[commands[-code-1]](value);
+          if (code < 0) g[commands[-code-1]](thisTrace.responses.get(index) ?? value);
           else {
             if (elapsed + code > clock + 1e-9) break;
             g.tick(code, value); elapsed += code;

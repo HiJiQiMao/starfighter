@@ -39,7 +39,7 @@ const atlas = Object.fromEntries(names.map((n) => [n.split('.')[0], data(n)]));
 // Store the vendored parser as inert data. Escape '<' even inside comments and strings.
 const spreadsheet = JSON.stringify(text('art/xlsx.full.min.js')).replaceAll('<', '\\u003c');
 const html = text('layout.html')
-  .replace('/*CSS*/', () => text('style.css') + '\n' + text('super.css') + '\n' + text('aurora.css') + '\n' + text('academy.css'))
+  .replace('/*CSS*/', () => text('style.css') + '\n' + text('super.css') + '\n' + text('aurora.css') + '\n' + text('academy.css') + '\n' + text('star.css') + '\n' + text('deck.css'))
   .replace(/\{art:([\w.]+)\}/g, (_, a) => data(a))
   .replace('/*BATTLE_MP3*/', () => fs.readFileSync('art/skybreak.mp3').toString('base64'))
   .replace('/*SHEETJS*/', () => spreadsheet)

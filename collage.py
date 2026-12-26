@@ -8,7 +8,7 @@ from ui_clock import clock, answers
 root = Path(__file__).resolve().parent
 source = root/'test-out'/'contact-sheet'
 source.mkdir(parents=True, exist_ok=True)
-game = root/'星穹战机 2.0.html'
+game = root/'星穹战机 3.0.html'
 digest = hashlib.sha256(game.read_bytes()).hexdigest()
 errors = []
 with sync_playwright() as pw:
@@ -27,32 +27,46 @@ with sync_playwright() as pw:
         page.wait_for_timeout(180)
         page.screenshot(path=source/(label+'.png'),animations='disabled')
         print('Captured',label,flush=True)
-    def home():run('finishNow();homeNow();advance(3)')
+    def reopen():
+        page.reload();page.evaluate('document.fonts.ready');run('advance(7)')
+        page.wait_for_timeout(250);run('advance(4)')
     run('advance(9)');page.wait_for_timeout(440);run('advance(3)')
     assert run("return !!el('#world').getContext('webgl2')")
     shot('home')
     page.set_viewport_size({'width':1366,'height':768});page.wait_for_timeout(150);run('advance(3)')
-    hit('#teacherBtn');shot('prepare');hit('#deskTiming');hit('#paceManual');hit('#paceLecture');shot('timing')
-    hit('#modalActions .gold');hit('#modalActions .gold');run('advance(27)');hit('#deskAdvance');run('advance(5)');shot('lesson')
-    page.reload();page.evaluate('document.fonts.ready');run('advance(8)');page.wait_for_timeout(320)
-    hit('#routeNext');hit('#launchBtn');run('advance(23)');shot('dusk');home()
-    hit('#routeNext');hit('#launchBtn');run('advance(20)');shot('space');home()
-    hit('#routePrev');hit('#moreBtn');hit('[data-mode=duel]');hit('#modalActions .gold');run('challengeNow();advance(3)');shot('duel');home()
-    hit('#routePrev');hit('#launchBtn')
-    run('''for(let i=0;i<430&&el('#bossBar').hidden;i++){
-        if(!el('#prompt').hidden)soloAnswer(true);
-        if(el('#skill').classList.contains('ready'))ui('#skill');
-        advance();
-    }''')
-    assert not page.locator('#bossBar').is_hidden()
-    run('advance(14)');shot('boss')
+    # Use simulated progress only in this isolated browser to show late-game content.
+    run("localStorage.setItem('nova.sunchase4.voyage.v1',JSON.stringify({version:1,stars:Array.from({length:99},(_,i)=>3-i%3)}))")
+    reopen();hit('#quickVoyage')
+    run("el('#starSector').value=6;el('#starSector').dispatchEvent(new Event('change'));advance(5)")
+    hit('[data-stage="61"]');hit('[data-voyage=quiz]');shot('voyage')
+    run("ui('#starLaunch');until(()=>!el('#tactics').hidden,600);advance(39)")
+    assert not page.locator('#tactics').is_hidden()
+    shot('gates')
+    for mode in ('coop','raid','relay'):
+        reopen()
+        if mode!='coop':hit('#routeNext')
+        hit('#quickDuel' if mode=='coop' else '#quickTeam');hit('[data-quick-mode="'+mode+'"]')
+        hit('#modalActions .gold');run('challengeNow();advance(16)')
+        if mode=='coop':run('twoAnswers(true);advance(3)')
+        else:
+            rounds=6 if mode=='raid' else 8
+            run('for(let i=0;i<'+str(rounds)+';i++){twoAnswers(i!==2 && i!==5);challengeNow();advance(4)}advance(9)')
+            assert page.locator('.formationSeat').count()==4
+            if mode=='relay':run('twoAnswers(true);advance(2)')
+        assert page.locator('#challenge').is_visible()
+        shot(mode)
+    reopen();hit('#fleetBtn');hit('#studentFree')
+    run('''ui('[data-airframe="2"]');for (let j=0;j<5;j++){
+        ui('[data-mount="'+j+'"]');ui('[data-component="'+(11+j)+'"]')
+    }advance(8)''')
+    shot('hangar')
     browser.close()
 assert not errors and digest==hashlib.sha256(game.read_bytes()).hexdigest(), errors
 width,height,gap = 1920,1080,8
 col = (width-gap)//2
 row = round(col*9/16)
 result = Image.new('RGB',(width,height+3*(row+gap)),(4,15,31))
-for i,name in enumerate(['home','dusk','space','duel','boss','timing','lesson']):
+for i,name in enumerate(['home','voyage','gates','coop','raid','relay','hangar']):
     x=0 if i==0 else (i-1)%2*(col+gap)
     y=0 if i==0 else height+gap+(i-1)//2*(row+gap)
     with Image.open(source/(name+'.png')) as pic:

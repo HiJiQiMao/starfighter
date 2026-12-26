@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parent
 init=r'''(()=>{
- const opt=OPTS;
+ const opt=OPTS,correct=BUILTIN_ANSWERS;
  for (const [k,v] of Object.entries(opt)) localStorage.setItem('nova.sunchase4.'+k, JSON.stringify(v));
  let seed=44081; Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
  const frames=[],longTasks=[],events=[],native=requestAnimationFrame.bind(window),now=performance.now.bind(performance);
@@ -21,7 +21,7 @@ init=r'''(()=>{
  const subF=gl.bufferSubData;gl.bufferSubData=function(...a){sub+=(a[4]||a[2].length-(a[3]||0))*a[2].BYTES_PER_ELEMENT;return subF.apply(this,a)};
  const sh=gl.compileShader;gl.compileShader=function(...a){compiles++;return sh.apply(this,a)};
  }
- const el=x=>document.querySelector(x),state=()=>!el('#modal').hidden?'dialog':!el('#home').hidden?'home':!el('#prompt').hidden?'question':!el('#challenge').hidden&&!el('#battle').hidden?el('#challenge').classList.contains('reveal')?'reveal':'teamQ':!el('#bossBar').hidden&&!el('#flight').hidden?'boss':'flight';
+ const el=x=>document.querySelector(x),state=()=>!el('#modal').hidden?'dialog':!el('#home').hidden?'home':!el('#prompt').hidden?'question':el('#flight').dataset.tactic||(!el('#challenge').hidden&&!el('#battle').hidden?el('#challenge').classList.contains('reveal')?'reveal':'teamQ':!el('#bossBar').hidden&&!el('#flight').hidden?'boss':'flight');
  const key=(code,type='keydown')=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true,cancelable:true}));
  const click=x=>{const o=el(x);if(!o||o.disabled||o.closest('[hidden]'))throw Error('Not clickable '+x);o.click();events.push([now(),x])};
  window.requestAnimationFrame=fn=>native(t=>{
@@ -38,11 +38,41 @@ init=r'''(()=>{
   const cv=el('#world'),g=opt.light?null:cv.getContext('webgl2'),ext=g?.getExtension('WEBGL_debug_renderer_info');
   const renderer=g?g.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:g.RENDERER):'canvas2d';if(!!opt.light===!!g)throw Error('Unexpected renderer');
   if(kind==='teacher')click('#teacherBtn');if(kind==='coop'){click('#moreBtn');click('[data-mode=coop]')}
-  seed=200711;begin=now();click(['teacher','coop'].includes(kind)?'#modalActions .gold':'#launchBtn');
+  const patrol=['duel','sync','raid','race'].includes(kind);
+  const star=kind==='voyage'||kind==='gates';
+  if(patrol){
+    click(kind==='duel'||kind==='sync'?'#quickDuel':'#quickTeam');
+    if(kind==='sync')click('[data-quick-mode=coop]');
+    if(kind==='race'){click('[data-quick-mode=relay]');if(el('[data-groups="4"]')?.ariaPressed!=='true')click('[data-groups="4"]')}
+    await new Promise(ok=>native(()=>native(ok)));
+  }
+  if(star){
+    click('#moreBtn');click('#openVoyage');
+    const sector=el('#starSector');sector.value=String([0,6,9][opt.route]);sector.dispatchEvent(new Event('change'));
+    click('[data-stage="'+[10,70,100][opt.route]+'"]');click('[data-craft="'+opt.route+'"]');
+    click(kind==='gates'?'[data-voyage=quiz]':'[data-voyage=rush]');
+    await new Promise(ok=>native(()=>native(ok)));
+  }
+  seed=200711;begin=now();click(star?'#starLaunch':patrol||['teacher','coop'].includes(kind)?'#modalActions .gold':'#launchBtn');
   const steps=[[1150,'KeyD'],[1600,'KeyD','keyup'],[3100,'KeyA'],[3780,'KeyA','keyup'],[6100,'KeyD'],[6620,'KeyD','keyup']];let cast=false,entered=0,answered=false;
   await new Promise(ok=>{const spin=t=>{const elapsed=now()-begin;
     if(!el('#modal').hidden)return ok();
-    if(kind==='solo'){
+    const lane=kind==='gates'&&!el('#energyGates').hidden;
+    const team=patrol&&!el('#challenge').hidden&&!el('#challenge').classList.contains('reveal');
+    if(lane||team){
+      if(!entered)entered=now();
+      if(!answered&&now()-entered>=1200){
+        const answer=correct[el(lane?'#tacticPrompt':'#task').textContent];
+        const rows=lane?[el('#energyGates')]:document.querySelectorAll('.lock');
+        for(const row of rows){
+          const button=[...row.querySelectorAll('button')].find(e=>e.querySelector('span')?.textContent===answer||e.textContent.endsWith(answer));
+          if(!button||button.disabled)throw Error('missed classroom input '+answer);
+          button.click();events.push([now(),lane?'gate':'answer']);
+        }
+        answered=true;
+      }
+    }else if(kind==='solo'||star){
+      answered=false;entered=0;
       while(steps.length&&steps[0][0]<=elapsed){const [,k,v]=steps.shift();key(k,v)}
       if(elapsed>5000&&!cast&&el('#skill').classList.contains('ready')){click('#skill');cast=true}
     }else if((kind==='quiz'&&!el('#prompt').hidden)||(kind==='teacher'&&!el('#challenge').hidden)||(kind==='coop'&&!el('#challenge').hidden)){
@@ -72,6 +102,7 @@ def analyze(data):
         'launch': lambda f: begin <= f[1] < begin + 1200,
         'cruise': lambda f: f[1] >= begin + 1200 and f[8] == 'flight',
         'boss': lambda f: f[8] == 'boss',
+        'gates': lambda f: f[8] == 'lane',
         'question': lambda f: f[8] in ('question', 'teamQ'),
         'reveal': lambda f: f[8] == 'reveal',
     }
@@ -97,22 +128,26 @@ def measure(browser, args, file, name, dest):
     light = kind.startswith('flat')
     if light:
         kind = kind[4:] or 'solo'
-    if kind not in ('solo', 'quiz', 'coop', 'teacher') or name[-1:] not in ('0','1','2'):
+    if kind not in ('solo', 'quiz', 'coop', 'teacher', 'voyage', 'gates', 'duel', 'sync', 'raid', 'race') or name[-1:] not in ('0','1','2'):
         raise ValueError(name)
     options = dict(sound=True, stars=[3]*6, pilot=0, bank=0, quality=args.quality, difficulty=0,
                    quiz=kind=='quiz', light=light, route=int(name[-1]), pilotBook=dict(levels=[5]*4))
+    if kind in ('voyage','gates'): options['voyage.v1']=dict(version=1,stars=[3]*99)
     digest = hashlib.sha256(file.read_bytes()).hexdigest()
     page = browser.new_page(offline=True, viewport={'width':args.width, 'height':args.height}, device_scale_factor=args.dpr)
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
     page.on('request', lambda r: errors.append(r.url[:50]) if r.url.startswith(('http:', 'https:')) else None)
     page.on('console', lambda m: errors.append(m.text[:180]) if m.type=='error' else None)
-    page.add_init_script(init.replace('OPTS', json.dumps(options)).replace('DETAIL', json.dumps(not args.simple)))
+    from ui_clock import answers
+    page.add_init_script(init.replace('BUILTIN_ANSWERS', json.dumps(answers)).replace('OPTS', json.dumps(options)).replace('DETAIL', json.dumps(not args.simple)))
     page.goto(file.resolve().as_uri())
     info = page.evaluate('p=>bench(...p)', [kind, args.duration, args.home])
     page.close()
     assert digest == hashlib.sha256(file.read_bytes()).hexdigest()
     summary = analyze(info)
+    paint = next((f for f in info['frames'] if f[3] and f[1]>=info['begin']),None)
+    info['firstFlightMs'] = round(paint[1]+paint[2]-info['begin'],1) if paint else None
     result = dict(sha=digest, options=options, browser=browser.version, viewport=[args.width,args.height,args.dpr],
                   errors=errors, summary=summary, **info)
     dest.write_text(json.dumps(result, ensure_ascii=False), encoding='utf-8')
@@ -121,7 +156,11 @@ def measure(browser, args, file, name, dest):
         print(' ',phase,values['fps'],'fps | p95/worst',values['p95'],values['worst'],'ms | triangles',values['triangles'],flush=True)
     if errors:
         print('Errors:', errors, flush=True)
-    assert 'launch' in summary and 'cruise' in summary, info['events']
+    if kind in ('duel','sync','raid','race'):
+        assert 'launch' in summary and 'question' in summary and 'reveal' in summary and any(e[1]=='answer' for e in info['events']),info['events']
+    else:
+        assert 'launch' in summary and 'cruise' in summary, info['events']
+        if kind=='gates':assert 'gates' in summary and any(e[1]=='gate' for e in info['events']),info['events']
     return errors
 
 
@@ -141,7 +180,7 @@ def main():
     args = p.parse_args()
     if args.duration < 2500 or args.home < 600 or args.repeat < 1:
         p.error('Use at least 2,500 ms of flight, 600 ms at home and one repeat')
-    versions = [('after', root/'星穹战机 2.0.html')]
+    versions = [('after', root/'星穹战机 3.0.html')]
     if args.reference:
         assert args.reference.is_file() and args.reference.suffix == '.html'
         versions.insert(0, ('before', args.reference))

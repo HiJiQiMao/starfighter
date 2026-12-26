@@ -1,3 +1,4 @@
+import { labels, answerText, kindOf, questionTable, rawQuestionRows, maximumImage, imageType } from './questions.js';
 import {createClasses} from './classes.js';
 import {normalizeRows, sample, worksheet, downloadCsv, spreadsheet} from './bank.js';
 
@@ -24,7 +25,7 @@ export function parseBanks(raw) {
   return data.banks.map(item => {
     if (typeof item?.name !== 'string' || !tidy(item.name) || !Array.isArray(item.rows) ||
         !item.rows.length || item.rows.length > 2499 ||
-        item.rows.some(r => !Array.isArray(r) || r.length < 3 || r.length > 6 || r.some(c => typeof c !== 'string') || (r[5]?.length || 0)>500))
+        item.rows.some(r => !Array.isArray(r) || r.length < 3 || r.length > 8 || r.some(c => typeof c !== 'string') || (r[5]?.length || 0)>500))
       throw Error('课件内有题库格式错误，未导入。');
     const {rows,warnings} = normalizeRows(item.rows);
     if (warnings.length || rows.length !== item.rows.length) throw Error('课件内含重复或无效题目，未导入。');
@@ -51,7 +52,7 @@ async function courseHtml(json) {
   let source;
   if (pristine) source = '<!doctype html>\n' + pristine.outerHTML;
   else {
-    const response = await fetch('./星穹战机 2.0.html');
+    const response = await fetch('./星穹战机 3.0.html');
     if (!response.ok) throw Error('离线模板下载失败，请检查网络，或先导出 JSON。');
     source = await response.text();
   }
@@ -72,9 +73,15 @@ async function courseData(file) {
 
 async function readCourse(file) {
   const json=await courseData(file);
+  const data=JSON.parse(json);
+  if(!data?.format && /\.json$/i.test(file.name)){
+    const {rows,warnings}=normalizeRows(rawQuestionRows(data));
+    if(warnings.length || !rows.length)throw Error(warnings[0] || '题库里没有可用题目。');
+    return {items:[{name:tidy(data.name)||baseName(file.name),rows}],hasClasses:false};
+  }
   const items = parseBanks(json);
   if (!items.length) throw Error('课件中没有题目。');
-  return {items, hasClasses:!!JSON.parse(json).classes?.length};
+  return {items, hasClasses:!!data.classes?.length};
 }
 
 export function createBankDesk({show, banks, replaceActive}) {
@@ -155,6 +162,9 @@ export function createBankDesk({show, banks, replaceActive}) {
     }
     let selected = pending || find(rows) || decks[0] || built[Math.max(0,subject-1)];
     let working, draftName, dirty, page, query, checked, keep, notices;
+    // A batch lives only in this editor. Pinning it is explicit on shared computers.
+    // Match by object identity so that an old bank with the same title can never be included.
+    let batch=null;
     function begin(item, alert='', warningsForFile=null) {
       selected=item;
       working=item.rows.slice();
@@ -206,6 +216,9 @@ export function createBankDesk({show, banks, replaceActive}) {
       const selectedIndex = options.indexOf(selected);
       const choose = options.map((d,i)=>`<option value="${i}" ${i===selectedIndex?'selected':''}>${d.builtin?'内置':d.saved?(portable?'随身':'本机'):'本页'} · ${esc(i===selectedIndex && !d.builtin ? draftName : d.name)}（${i===selectedIndex?working.length:d.rows.length}）</option>`).join('');
       const deleting = decks.includes(selected);
+      const canPin=!portable&&writable&&!dirty&&deleting&&!selected.saved;
+      const pinItems=canPin&&batch?.has(selected)?decks.filter(d=>batch.has(d)&&!d.saved):[];
+      const pinNote=canPin?' 仅本页可用，刷新前点「保存到本机」保留当前题库。':'';
       screen('题库管理',`
         <div class="libTop">
           <select id="libPicker" aria-label="切换题库">${choose}</select>
@@ -220,12 +233,21 @@ export function createBankDesk({show, banks, replaceActive}) {
           <input id="libSearch" type="search" aria-label="搜索题目" autocomplete="off" placeholder="搜索题干、选项或解析" value="${esc(query)}">
           ${button('libAdd','＋ 添加题目')}${button('libBatch','批量删除')}${button('libExport','导出课件')}
         </div>
-        <div id="libInfo" role="status">${esc(message || (selected.builtin?'内置题库可查看，修改后另存为副本。':'查看答案前请暂停投屏。'))}</div>
+        <div id="libInfo" role="status">${esc(message || (selected.builtin?'内置题库可查看，修改后另存为副本。':'查看答案前请暂停投屏。'))}${pinNote}</div>
+        ${pinItems.length>1?button('libPinBatch',`把这批 ${pinItems.length} 份题库保存到本机`):''}
         ${notices.length?`<details><summary>导入时跳过 ${notices.length} 行，查看原因</summary>${notices.map(n=>`<div>${esc(n)}</div>`).join('')}</details>`:''}
         <div class="libPages"><label class="switch"><input type="checkbox" id="libAll">全选本页</label>
         <span id="libCount" role="status"></span>${button('libPrev','上一页')}${button('libNext','下一页')}</div>
         <div id="libRows"></div>`,
         [['返回',()=>leave(returnToPreview)],[!writable?'保存到本页':portable?'保存到文件夹':'保存到本机',()=>save(false,writable)],['使用题库',()=>save(true),true]],()=>leave(returnToPreview));
+      if($('libPinBatch'))$('libPinBatch').onclick=()=>{
+        try {
+          const pins=new Map(pinItems.map(d=>[d,{...d,saved:true}]));
+          commit(decks.map(d=>pins.get(d)||d));
+          batch=null;
+          begin(pins.get(selected),`已保存这批 ${pins.size} 份题库到本机。`);
+        } catch(e){alert(e.message);}
+      };
       $('libPicker').onchange=e=>{
         const next=options[+e.target.value]; e.target.value=selectedIndex;
         leave(()=>begin(next));
@@ -255,7 +277,7 @@ export function createBankDesk({show, banks, replaceActive}) {
     function render() {
       const search=query.trim().toLowerCase();
       const ids=[];
-      working.forEach((r,i)=>{if (!search || r.some(s=>s.toLowerCase().includes(search))) ids.push(i);});
+      working.forEach((r,i)=>{if (!search || r.slice(0,7).some(s=>s.toLowerCase().includes(search))) ids.push(i);});
       const pages=Math.max(1,Math.ceil(ids.length/pageSize));
       page=Math.max(0,Math.min(page,pages-1));
       const visible=ids.slice(page*pageSize,(page+1)*pageSize);
@@ -267,8 +289,8 @@ export function createBankDesk({show, banks, replaceActive}) {
         const [q,a,b,c,d,reason]=working[i];
         return `<article class="libItem">
           <label><input type="checkbox" data-check="${i}" aria-label="选择第 ${i+1} 题" ${checked.has(i)?'checked':''}>${i+1}</label>
-          <div><strong>${esc(q)}</strong><div class="libAnswer">正确答案　${esc(a)}</div>
-          <div>干扰项　${[b,c,d].filter(Boolean).map(esc).join('　/　')}</div>
+          <div><strong>${esc(q)}</strong>${working[i][7]?`<img class="libFigure" src="${esc(working[i][7])}" alt="本题配图">`:''}<div class="libAnswer">${labels[kindOf(working[i])]}　·　正确答案　${esc(answerText(working[i]))}</div>
+          ${b?`<div>干扰项　${[b,c,d].filter(Boolean).map(esc).join('　/　')}</div>`:''}
           ${reason?`<div class="libReason">解析　${esc(reason)}</div>`:''}</div>
           <div class="libOps"><button class="plainKey" data-edit="${i}">编辑</button>
           <button class="plainKey" data-remove="${i}">删除</button></div>
@@ -321,10 +343,13 @@ export function createBankDesk({show, banks, replaceActive}) {
       const adding=i<0;
       if (adding && working.length>=2499) return alert('每份题库最多 2,499 题，请新建另一份。');
       const values=adding?['','','','','','']:working[i];
+      let image=values[7]||'', reading=false;
       const fields=['题干','正确答案','干扰项 1','干扰项 2（可选）','干扰项 3（可选）','解析（可选）'];
       function cancel(){list();}
       function submit(){
-        const r=fields.map((_,n)=>$('libField'+n).value.trim());
+        if(reading)return alert('请等配图读取完成再保存。');
+        const r=fields.map((_,n)=>$('libField'+n).closest('label').hidden?'':$('libField'+n).value.trim());
+        r.push(labels[$('libKind').value],image);
         if (!r[0]||!r[1])return alert('请填写题干和正确答案。');
         if (working.some((row,j)=>i!==j && row[0]===r[0]))return alert('题干重复，请修改后再保存。');
         const opts=r.slice(1,5).filter(Boolean);
@@ -337,9 +362,60 @@ export function createBankDesk({show, banks, replaceActive}) {
         $('libRows').querySelector('[data-edit="'+pos+'"]').scrollIntoView({block:'nearest'});
       }
       screen(adding?'添加题目':'编辑第 '+(i+1)+' 题',
-        '<div class="libForm">'+fields.map((f,n)=>`<label>${f}<textarea id="libField${n}" rows="${n===0||n===5?2:1}" maxlength="${n===0?120:n===5?500:48}" autocomplete="off"></textarea></label>`).join('')+'</div><small>至少填一个干扰项。判断题可填写「正确」和「错误」。</small>',
+        `<div class="libTypeRow"><label>题型<select id="libKind">${Object.entries(labels).map(([key,name])=>`<option value="${key}">${name}</option>`).join('')}</select></label>
+          <label class="plainKey fileKey">上传配图<input type="file" id="libPicture" accept="image/png,image/webp,image/jpeg"></label>
+          <button type="button" class="plainKey" id="libClearPic" hidden>移除图片</button>
+          <img id="libThumb" class="libFigure" alt="配图预览" hidden></div>
+          <small id="libHint"></small>
+          <div class="libForm">${fields.map((f,n)=>`<label><span>${f}</span><textarea id="libField${n}" rows="${n===0||n===5?2:1}" maxlength="${n===0?120:n===5?500:48}" autocomplete="off"></textarea></label>`).join('')}</div>`,
         [['取消',cancel],[adding?'添加题目':'保存修改',submit,true]],cancel,true);
       fields.forEach((_,n)=>{$('libField'+n).value=values[n]||'';});
+      const kind=$('libKind'),thumb=$('libThumb'),upload=$('libPicture');
+      const hints={single:'填 1 个正确答案、1 至 3 个干扰项。',judge:'填写“正确”或“错误”即可自动补全另一项。',
+        number:'直接填写整数或小数，允许负数。例如 −2.5 和 −2.50 判定相同。',multi:'正确答案用 | 分隔，例如 2|3|5。再填干扰项，合计最多 6 项。',
+        order:'按正确顺序写 2 至 6 项，用 | 分隔。例如 春|夏|秋|冬。',spell:'填写要拼出的单词或短语。忽略大小写，保留词间空格。',
+        image:'上传题图，填写 1 个正确答案和 1 至 3 个干扰项。图片会随课件离线保存。'};
+      function refresh(){
+        const k=kind.value, tokens=k==='order'||k==='multi';
+        $('libHint').textContent=hints[k];
+        $('libField1').maxLength=tokens?293:48;
+        $('libField1').previousElementSibling.textContent=tokens?'正确答案（用 | 分隔）':'正确答案';
+        for(let n=2;n<=4;n++)$('libField'+n).closest('label').hidden=['number','order','spell'].includes(k) || k==='judge' && n>2;
+        thumb.hidden=$('libClearPic').hidden=!image;
+        if(image)thumb.src=image;else thumb.removeAttribute('src');
+      }
+      kind.value=kindOf(values)||'single';kind.onchange=refresh;refresh();
+      $('libClearPic').onclick=()=>{image='';refresh();};
+      upload.onchange=async()=>{
+        const file=upload.files[0];upload.value='';
+        if(!file || reading)return;
+        reading=upload.disabled=true;
+        try {
+          if(file.size>8*1024*1024 || !/^image\/(jpeg|png|webp)$/.test(file.type))throw Error('请选择不超过 8 MB 的 PNG、JPEG 或 WebP 图片。');
+          const src=await new Promise((ok,no)=>{
+            const reader=new FileReader();reader.onload=()=>ok(reader.result);
+            reader.onerror=()=>no(Error('图片读取失败。'));reader.readAsDataURL(file);
+          });
+          const img=new Image();img.src=src;await img.decode();
+          if(!img.naturalWidth || img.naturalWidth*img.naturalHeight>32000000)throw Error('图片尺寸过大，请裁剪后导入。');
+          let out=src;
+          if(src.length>maximumImage || !imageType(src)){
+            const surface=document.createElement('canvas');
+            for(let width=1600;width>=400;width=Math.floor(width*.8)){
+              const scale=Math.min(1,width/Math.max(img.naturalWidth,img.naturalHeight));
+              surface.width=Math.max(1,Math.round(img.naturalWidth*scale));surface.height=Math.max(1,Math.round(img.naturalHeight*scale));
+              surface.getContext('2d').drawImage(img,0,0,surface.width,surface.height);
+              out=surface.toDataURL('image/webp',.94);
+              if(out.length<=maximumImage)break;
+            }
+          }
+          if(!imageType(out))throw Error('配图无法离线保存，请裁剪后重试。');
+          if(!upload.isConnected)return;
+          if(out!==src)$('libError').textContent='大图已生成离线副本。请检查预览中的文字是否清楚。';
+          image=out;if(kind.value==='single')kind.value='image';refresh();
+        } catch(e){if(upload.isConnected)alert(e.message||'图片格式无效。');}
+        finally{reading=upload.disabled=false;}
+      };
       $('libField0').focus({preventScroll:true});
     }
     function importFile(e) {
@@ -359,6 +435,7 @@ export function createBankDesk({show, banks, replaceActive}) {
               next.push(entry);return entry;
             });
             commit(next);
+            batch=items.length>1&&!portable&&writable?new Set(items):null;
             begin(items[0],'已追加 '+items.length+' 份课件题库。'+(hasClasses?'如需附带班级，在「班级管理」中导入同一文件。':''));
           } else {
             const {rows,warnings}=normalizeRows(await worksheet(file));
@@ -385,7 +462,7 @@ export function createBankDesk({show, banks, replaceActive}) {
         <h3 class="courseTitle">当前题库表格</h3>
         <div class="deskRow">${button('libExcel','导出 Excel')}${button('libCSV','导出 CSV')}</div>
         <div id="libProgress" role="status"></div>`,[['返回题库',cancel]],cancel,true);
-      const table=()=>[sample[0].slice(0,6),...working];
+      const table=excel=>questionTable(working,excel);
       const bind=(id,fn)=>{
         const node=$(id);
         node.onclick=async()=>{
@@ -393,7 +470,7 @@ export function createBankDesk({show, banks, replaceActive}) {
           try {
             const files=$('libScope').value==='all' ? all : all.slice(0,1);
             const named=(id==='libJSON'||id==='libHTML') && $('libIncludeClasses')?.checked;
-            const output=await fn(files,(files.length===1?fileName:'全部题库')+(named?'-含姓名':''),named?classes.items:undefined);
+            const output=await fn(files,(files.length===1?fileName:'全部题库')+(named?'-含姓名':''),named?classes.shared():undefined);
             if (node.isConnected) { output();$('libProgress').textContent='已请求下载，请确认文件已保存。'; }
           } catch(e) {if(node.isConnected){$('libProgress').textContent='';alert(e.message);}}
           finally{node.disabled=false;}
@@ -401,7 +478,7 @@ export function createBankDesk({show, banks, replaceActive}) {
       };
       bind('libHTML',async (files,title,rosters)=>{
         const html=await courseHtml(serializeBanks(files,rosters));
-        return ()=>download('星穹战机 2.0-'+title+'.html',html,'text/html;charset=utf-8');
+        return ()=>download('星穹战机 3.0-'+title+'.html',html,'text/html;charset=utf-8');
       });
       bind('libJSON',(files,title,rosters)=>{
         const json=serializeBanks(files,rosters);
@@ -411,8 +488,9 @@ export function createBankDesk({show, banks, replaceActive}) {
       bind('libExcel',async()=>{
         const x=await spreadsheet();
         const workbook=x.utils.book_new();
-        x.utils.book_append_sheet(workbook,x.utils.aoa_to_sheet(table()),'题库');
+        x.utils.book_append_sheet(workbook,x.utils.aoa_to_sheet(table(true)),'题库');
         const data=x.write(workbook,{type:'array',bookType:'xlsx',compression:true});
+        if(data.byteLength>5*1024*1024)throw Error('配图使 Excel 超过 5 MB 导入上限，请改用 JSON 课件或分批导出。');
         return ()=>download(fileName+'.xlsx',data,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       });
     }

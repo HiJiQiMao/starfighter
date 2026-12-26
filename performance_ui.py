@@ -4,7 +4,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent
-CURRENT = next(ROOT.glob('星穹*.html'))
+CURRENT = (ROOT/'星穹战机 3.0.html')
 # Pause requestAnimationFrame in the test tab only. Reseed before each flight so
 # Three.js UUID creation during resource setup cannot shift the gameplay sequence.
 init=r'''(()=>{

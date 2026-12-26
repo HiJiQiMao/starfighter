@@ -1,7 +1,7 @@
 """Release verification. Use a fresh extraction and the local npm cache, never the working node_modules."""
 from pathlib import Path
 import datetime as dt,hashlib,json,shutil,subprocess,sys,tempfile,zipfile
-from release import ROOT,BUNDLE,NAME,PAGE,FILES
+from release import ROOT,BUNDLE,NAME,PAGE,FILES,FIELD_GUIDE
 
 
 def signature(file):
@@ -35,6 +35,8 @@ def verify_release():
     assert (work/PAGE).read_bytes()==(ROOT/PAGE).read_bytes() and results['html']==signature(work/PAGE)
     call('guide-rebuild',[sys.executable,'-X','utf8','-u','guide_build.py'])
     assert (work/'教师使用指南.html').read_bytes()==(ROOT/'教师使用指南.html').read_bytes()
+    call('field-guide-rebuild',[shutil.which('node'),'field_guide.mjs'])
+    assert (work/FIELD_GUIDE).read_bytes()==(ROOT/FIELD_GUIDE).read_bytes()
     call('rules',[npm,'test'])
     call('package',[sys.executable,'-X','utf8','-u','release.py'])
     # ZIP timestamps can change after extraction. Compare every payload rather than headers.
@@ -44,7 +46,7 @@ def verify_release():
             assert new.testzip() is None and master.namelist()==new.namelist()
             assert all(master.read(k)==new.read(k) for k in master.namelist())
     results['teacher_zip']=signature(ROOT/TEACHER_BUNDLE)
-    for case in ['teacher_ui.py','guide_ui.py','tour_ui.py','checkpoint_ui.py','keyboard_ui.py','large_class_ui.py','import_edges_ui.py','input_ui.py','timing_ui.py','live_ui.py','camera_ui.py','reading_ui.py']:
+    for case in ['teacher_ui.py','guide_ui.py','field_guide_ui.py','tour_ui.py','checkpoint_ui.py','keyboard_ui.py','large_class_ui.py','import_edges_ui.py','input_ui.py','timing_ui.py','live_ui.py','camera_ui.py','reading_ui.py']:
         call(case,[sys.executable,'-X','utf8','-u',case])
     if '--quick' not in sys.argv:
         stop=(dt.datetime.now().astimezone()+dt.timedelta(minutes=15)).isoformat()

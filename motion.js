@@ -183,7 +183,24 @@ export function flightMotion(scene, canvas, ships, glow) {
       if (departure < 1) {
         const f = smooth(departure),
           turn = 1 - Math.pow(1 - departure, 2.21);
-        if (!partner) {
+        if (state.auto) {
+          // The first classroom question may be on screen immediately. Bank
+          // into the live lanes without flying through the prompt or the bezel.
+          const u = 1 - f, arc = Math.sin(f * Math.PI);
+          const bank = state.mode === 'coop' ? .31 : .59;
+          ship.rotation.z += (partner ? bank : -.47) * u;
+          ship.rotation.y += .21 * u;
+          ship.position.z += (partner ? .12 : .32) * u;
+          ship.position.y += .11 * arc;
+          ship.scale.multiplyScalar(1 - .13 * u);
+          if (partner) {
+            ship2.rotation.z -= bank * u;
+            ship2.rotation.y -= .21 * u;
+            ship2.position.z += .12 * u;
+            ship2.position.y += .11 * arc;
+            ship2.scale.multiplyScalar(1 - .13 * u);
+          }
+        } else if (!partner) {
           ship.position.lerp(startPosition, 1 - f);
           ship.position.y += 0.53 * Math.sin(f * Math.PI);
           ship.quaternion.slerp(startQuat, 1 - turn);

@@ -4,12 +4,16 @@ from pathlib import Path
 root=Path(__file__).resolve().parent;os.chdir(root)
 tz=dt.timezone(dt.timedelta(hours=8))
 def stamp():return dt.datetime.now(tz).isoformat(timespec='seconds')
-file=next(root.glob('星穹*.html'))
+file=(root/'星穹战机 3.0.html')
 def build():return hashlib.sha256(file.read_bytes()).hexdigest()[:12]
 checks=['npm test','node stress.mjs 4221122 512','display_test.py','workshop_test.py','recovery_test.py','light_test.py','detail_test.py','detail_test.py --gpu','test_import.py','regression_ui.py','flow_ui.py','classroom_test.py','options_test.py','roundtrip.py','touch_test.py','touch_test.py --gpu','sizes.py','verify.py --light','verify.py','campaign.py','campaign.py --gpu','playtest.py']
 checks+=['teacher_ui.py','teacher_ui.py --gpu','academy_ui.py','academy_ui.py --gpu','checkpoint_ui.py','checkpoint_ui.py --gpu','tour_ui.py','tour_ui.py --gpu','audio_ui.py','performance_ui.py --dpr 1']
 checks+=['guide_ui.py','keyboard_ui.py','large_class_ui.py','import_edges_ui.py','timing_ui.py','timing_ui.py --gpu']
 checks+=['input_ui.py','live_ui.py','live_ui.py --gpu','camera_ui.py','guide_build.py --check','reading_ui.py']
+checks+=['node tactic_stress.mjs','question_ui.py','question_ui.py --gpu','bank_editor_ui.py','class_editor_ui.py','star_ui.py','fleet_ui.py','fleet_ui.py --gpu']
+checks+=['multiplayer_ui.py','multiplayer_ui.py --gpu','renderer_swaps.py','patrol_ui.py','active_time_ui.py','active_time_ui.py --gpu']
+checks+=['patrol_soak.py --cycles 3','patrol_soak.py --gpu --cycles 3']
+checks+=['field_guide_ui.py']
 if len(sys.argv)>1: checks=sys.argv[1:]
 out=root/'test-out'/'suites'/dt.datetime.now(tz).strftime('%H%M%S');out.mkdir(exist_ok=True,parents=True)
 print('Starting',stamp(),out.name,build(),len(checks),flush=True)

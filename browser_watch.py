@@ -3,7 +3,7 @@ import datetime as dt,hashlib,json,random,sys,time,traceback
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parent
-GAME=next(ROOT.glob('星穹*.html'))
+GAME=(ROOT/'星穹战机 3.0.html')
 LOG=ROOT/'test-out'/'browser-watch';LOG.mkdir(parents=True,exist_ok=True)
 TZ=dt.timezone(dt.timedelta(hours=8))
 def now():return dt.datetime.now(TZ)

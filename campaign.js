@@ -18,7 +18,13 @@ export const codes = {
   seeker:['追踪机','#ff8877','接近前锁定航向，横移脱离'],
   medic:['修复机','#61ffc6','周期修复附近一架受损敌机'],
 };
+// Keep the legacy random pool at four roles so that old seeded contracts still replay.
 export const codeKeys=Object.keys(codes);
+export const starCodes={...codes,
+  diver:['冲撞机','#ff8069','瞄准后加速突袭，锁定后横移'],
+  warp:['跃迁机','#de95ff','短距跃迁到航道另一侧'],
+  aegis:['接力盾机','#ffe583','被击破时向邻机传递一次装甲'],
+};
 const repeat = (n,fn) => Array.from({length:n},(_,i)=>fn(i));
 const capped = (n,max) => Number.isInteger(n) && n>=0 ? Math.min(max,n) : 0;
 export function migrateLog(input, stars) {
@@ -84,12 +90,15 @@ export function nextObjective(log) {
 export function emblem(role) {
   const el=document.createElement('canvas');el.width=el.height=96;
   const c=el.getContext('2d');c.translate(48,48);
-  c.lineCap='round';c.lineJoin='round';c.strokeStyle=codes[role][1];c.fillStyle='#06182ff2';c.lineWidth=5;
+  c.lineCap='round';c.lineJoin='round';c.strokeStyle=starCodes[role][1];c.fillStyle='#06182ff2';c.lineWidth=5;
   c.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3;c.lineTo(41*Math.cos(a),41*Math.sin(a));}c.closePath();c.fill();c.stroke();
   c.beginPath();c.lineWidth=7;
   if(role==='guard'){c.moveTo(-16,-14);c.lineTo(0,-19);c.lineTo(16,-14);c.quadraticCurveTo(16,10,0,19);c.quadraticCurveTo(-16,10,-16,-14);}
   if(role==='fork'){c.moveTo(0,-16);c.lineTo(0,-2);c.lineTo(-15,15);c.moveTo(0,-2);c.lineTo(15,15);}
   if(role==='seeker'){c.arc(0,0,14,0,Math.PI*2);for(const d of [-1,1]){c.moveTo(0,d*12);c.lineTo(0,d*22);c.moveTo(d*12,0);c.lineTo(d*22,0);}}
   if(role==='medic'){c.moveTo(0,-17);c.lineTo(0,17);c.moveTo(-17,0);c.lineTo(17,0);}
+  if(role==='diver'){for(const z of [-8,6]){c.moveTo(-14,z-5);c.lineTo(0,z+6);c.lineTo(14,z-5);}}
+  if(role==='warp'){c.moveTo(0,-20);c.lineTo(14,0);c.lineTo(0,20);c.lineTo(-14,0);c.closePath();}
+  if(role==='aegis'){for(const d of [-1,1]){c.moveTo(5*d,-16);c.lineTo(17*d,0);c.lineTo(5*d,16);}}
   c.stroke();return el;
 }

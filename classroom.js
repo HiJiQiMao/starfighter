@@ -1,7 +1,11 @@
+import { bindings, seatMap, policyFor } from './fleet.js';
+import { editNumbers, rewardEditor } from './fleet-controls.js';
+import { createAnswerPad } from './answer-pad.js';
+import { answerText, studentText, questionTable, requiresInput, labels as questionLabels } from './questions.js';
 import { numericEditor } from './settings.js';
 import { timingFor, timingSummary } from './timing.js';
 import { checkpoint, checkpointFormat, resumeCheckpoint } from './checkpoint.js';
-import { splitRoster, worksheet, normalizeRows, sample, downloadCsv } from './bank.js';
+import { splitRoster, worksheet, questionSheet, normalizeRows, sample, downloadCsv } from './bank.js';
 import {
   blueprints, objectives, ranges, defaults, teamLabels, validateTeams, cleanName, estimate, fitLesson, maxRounds,
   checkPlan, newSeed, packLesson, unpackLesson, analyze, rate, mean, duration, missionText, bossSeconds, bossTime,
@@ -47,7 +51,9 @@ function editRule(el, p, preview) {
 const timed = () => new Date().toLocaleTimeString('zh-CN', {hour:'2-digit', minute:'2-digit',hour12:false});
 function downloadPlan(json, title) {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([json], { type: 'application/json;charset=utf-8' }));
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+  if(blob.size>10*1024*1024)throw Error('配图或记录使课堂文件超过 10 MB，请减少配图或分批保存。');
+  link.href = URL.createObjectURL(blob);
   link.download = `星穹战机-${title}.json`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
@@ -57,7 +63,7 @@ export function createClassroom(host) {
   const summaryCount = (s, n) => n + (s.groups ? ' 人' : ' 组');
   let initialDraft;
   function fresh() {
-    const data = { plan: { ...defaults(), ...host.newLessonTiming(), seed: newSeed() }, names: teamLabels(4), groups: null, rows: null, previous: null };
+    const data = { plan: { ...defaults(), ...host.newLessonTiming(), rewards:policyFor(host.getRewards?.()), seed: newSeed() }, names: teamLabels(4), groups: null, rows: null, previous: null };
     initialDraft = JSON.stringify(data);
     return data;
   }
@@ -89,17 +95,19 @@ export function createClassroom(host) {
     try {
       const lesson = verify();
       const bank = collect();
-      host.start({ mode: lesson.mode, rounds: lesson.rounds, original: lesson.original,
-        names: profile.names.map(n => n.trim()), groups: profile.groups, lesson, bank });
+      const active=library.classes.items.find(c=>profile.classUid && c.hangar?.uid===profile.classUid);
+      if(profile.classUid && (!active || JSON.stringify(profile.groups)!==JSON.stringify(active.groups)))throw Error('名单或分组已变更。请重新选择已保存班级，防止奖励发错人。');
+      host.start({ mode: lesson.mode, auto:true, rounds: lesson.rounds, original: lesson.original,
+        names: profile.names.map(n => n.trim()), groups: profile.groups, lesson, bank, refs:seatMap(active,profile.groups) });
     } catch (e) { showError(e.message); }
   }
-  function fromHall({mode,names,groups,rows,rounds,subject,delay,original,lecture,timing}) {
+  function fromHall({mode,names,groups,rows,rounds,subject,delay,original,lecture,timing,classUid=null}) {
     validateTeams(names,groups,names.length);
     const plan = { ...defaults(mode==='raid'?'raid':'race'), teams:names.length, mode, rounds, subject, delay,
-      original, lecture, timing:timingFor('lesson', timing), speed:0, assist:false, seed:newSeed(), concealed:true };
+      original, lecture, rewards:policyFor(host.getRewards?.()), timing:timingFor('lesson', timing), speed:0, assist:false, seed:newSeed(), concealed:true };
     checkPlan(plan,banks.length);
     const enter = () => {
-      profile={plan,names:names.slice(),groups:groups?.map(g=>g.slice()) || null,rows,previous:null};
+      profile={plan,classUid,names:names.slice(),groups:groups?.map(g=>g.slice()) || null,rows,previous:null};
       active=-1; previousReport=null;
       prepare('已带入大厅的分组、题库和轮数。默认用编号投屏。');
     };
@@ -123,6 +131,10 @@ export function createClassroom(host) {
       if (!after) profile.needsBank=true;
     }
   };
+  function defaultRewards(value){
+    if(hasDraft())return;
+    profile.plan.rewards=policyFor(value,true);initialDraft=JSON.stringify(profile);
+  }
   function prepare(message = '', fromHome=false) {
     const hallRows=fromHome && host.sources().rows;
     if (hallRows && !hasDraft()) {
@@ -170,11 +182,15 @@ export function createClassroom(host) {
           <small id="budgetHint" role="status"></small>
         </div>
         <p id="planNotes"></p>
-        <div class="deskRow">${groups ? chip('oneTurn','每人一轮') : ''}${chip('planMore','目标与计分 ›')}</div>
+        <div class="deskRow">${groups ? chip('oneTurn','每人一轮') : ''}${chip('planMore','目标与计分 ›')}${chip('rewardRules','改装奖励')}${chip('leagueBtn','双榜')}</div>
 
       </aside></div><div id="deskMessage" role="status">${esc(typeof message === 'string' ? message : '')}</div>`, btns, hide);
     const go = $('modalActions').lastElementChild;
     $('title').textContent = '教师中心';
+    $('rewardRules').onclick=()=>rewardEditor(show,p.rewards,prepare,r=>{
+      p.rewards=r;host.saveRewards(r);prepare('本课与大厅已采用新的改装奖励设置。');
+    });
+    $('leagueBtn').onclick=()=>host.league(prepare,profile.classUid);
     // A reserved status area stays beside Start. Invalid drafts cannot move the input.
     const footer = document.createElement('div');
     footer.className = 'planError';
@@ -257,7 +273,7 @@ export function createClassroom(host) {
       const type = el.dataset.template;
       if (type === 'review' && previousReport?.stats.missed.length && !profile.previous) return chooseReview(previousReport, prepare);
       const n = defaults(type);
-      profile.plan = { ...n, seed: p.seed, teams: p.teams, subject: p.subject, concealed: p.concealed, timing: { ...p.timing } };
+      profile.plan = { ...n, seed: p.seed, teams: p.teams, subject: p.subject, concealed: p.concealed, rewards:policyFor(p.rewards), timing: { ...p.timing } };
       if (type === 'warm' && groups) {
         const {all} = estimate(p,groups);
         profile.plan.rounds = all <= maxRounds(p.teams) ? all : p.rounds;
@@ -331,12 +347,16 @@ export function createClassroom(host) {
   function matchingClass(groups,names) {
     if (!groups) return null;
     const match=JSON.stringify([groups,names]);
-    return library.classes.items.find(c=>JSON.stringify([c.groups,c.names])===match);
+    const same=library.classes.items.filter(c=>JSON.stringify([c.groups,c.names])===match);
+    return same.find(c=>profile.classUid && c.hangar?.uid===profile.classUid) || (same.length===1 && !same[0].hangar ? same[0]:null);
   }
   function rosterEditor() {
     let count = profile.plan.teams, groups = profile.groups?.map(g => [...g]) || null, names = [...profile.names], raw = null, pending = false;
     const old = host.sources();
     const saved = profiles.filter(x=>x.data.groups);
+    const shelf=library.classes;
+    let selected=matchingClass(profile.groups,profile.names);
+    let numbers=bindings(selected);
     screen('ROSTER','班级管理 · 名单与分组', `
       <div id="classEditor" hidden></div>
       <div id="classForm">
@@ -352,17 +372,19 @@ export function createClassroom(host) {
       ${saved.length ? `<label>沿用本页其他班级的分组<select id="borrowRoster">${list([['','选择一份已存的分组'],...saved.map((v,i)=>[i,`${v.title} · ${v.data.groups.flat().length} 人`])],'')}</select></label>`:''}
       <label>粘贴名单<textarea rows="5" id="deskPaste" spellcheck="false" autocomplete="off" placeholder="每行一人，可从表格复制姓名和学号"></textarea></label>
       <div class="deskRow">${chip('deskShuffle','打乱并预览')}${chip('deskOrder','按顺序轮分')}${chip('deskBlank','只用组名')}${old.groups ? chip('hallNames','使用大厅分组') : ''}</div>
-      <p>支持 2 至 12 组，共 240 人。学号仅用于区分同名。按顺序轮分会依次分到第 1、2 组，分完一轮再从第 1 组开始。</p>
+      <p>支持 2 至 12 组，共 240 人。未保存的学号只用于当前分组。保存班级后，学号关联个人机库，普通课件不含学号或成长记录。</p>
       <button class="textKey" id="rosterSample">下载名单模板 ↓</button>
       <div class="deskRow">${fileButton('classFile','导入班级 / 课件','.json,.html,.htm')}${chip('classExport','导出全部班级 · 含姓名') }${library.portable?chip('classFolder','打开文件夹'):''}</div>
+      <div class="deskRow">${fileButton('restoreFleet','恢复机库备份','.json')}${chip('backupFleet','备份机库 · 含姓名学号')}</div>
       </section><section><label>自定义组名 · 用逗号分隔<textarea id="groupNames" autocomplete="off" rows="2" maxlength="400">${esc(names.join('，'))}</textarea></label>
-      <div id="rosterStats" role="status"></div><div id="groupPreview" tabindex="0"></div><div class="deskRow">${chip('classAdjust','编辑名单与换组','hidden')}${chip('seatDownload','导出分组 CSV · 含姓名 ↓','hidden')}</div></section></div></div>`,
+      <div id="rosterStats" role="status"></div><div id="groupPreview" tabindex="0"></div><div class="deskRow">${chip('classAdjust','编辑名单与换组','hidden')}${chip('classNumbers','绑定学号','hidden')}${chip('seatDownload','导出分组 CSV · 含姓名 ↓','hidden')}</div></section></div></div>`,
       [['取消', prepare], ['使用分组', () => {
         try {
           if (pending) throw Error('请先预览新分组，或选择只用组名');
           names = $('groupNames').value.split(/[\n,，、]/).map(v => v.trim());
           validateTeams(names,groups,count);
           profile.names = names; profile.groups = groups; profile.plan.teams = count;
+          profile.classUid=selected?.hangar && JSON.stringify(groups)===JSON.stringify(selected.groups) && JSON.stringify(numbers)===JSON.stringify(bindings(selected))?selected.hangar.uid:null;
           if (groups) {
             const longest = Math.max(...groups.map(g => g.length));
             if (longest > maxRounds(count)) return prepare('分组已保留。最大组人数超过每组题数上限，请先均分名单。');
@@ -375,13 +397,17 @@ export function createClassroom(host) {
     const resetNames = () => { $('groupNames').value = teamLabels(count).join('，'); };
     function preview(summary = '') {
       $('rosterStats').textContent = groups ? `${groups.flat().length} 人 · ${count} 组 ${summary}` : '按组作答，不显示个人姓名';
-      $('classAdjust').hidden = $('seatDownload').hidden = !groups;
+      $('classNumbers').hidden=$('classAdjust').hidden = $('seatDownload').hidden = !groups;
+      if(groups){
+        $('classNumbers').textContent=numbers.length?`编辑学号 · ${numbers.length} 人`:'绑定学号';
+        if(numbers.length)$('rosterStats').textContent+=' · '+numbers.length+' 个学号';
+      }
       $('groupPreview').innerHTML = groups ? groups.map((g,i)=>`<div><b>${i+1} 组 · ${g.length} 人</b> ${g.map((n,j)=>`${j+1}. ${esc(n)}`).join('　')}</div>`).join('') : '';
       go.disabled = pending = false; showError('');
     }
     function invalidate() {
       go.disabled = pending = true;
-      $('classAdjust').hidden = $('seatDownload').hidden = true;
+      $('classNumbers').hidden=$('classAdjust').hidden = $('seatDownload').hidden = true;
       $('groupPreview').replaceChildren();
       $('rosterStats').textContent = '名单已更改，请选择打乱或按顺序轮分。';
     }
@@ -394,6 +420,7 @@ export function createClassroom(host) {
         const data = raw || $('deskPaste').value.trim().split(/\r?\n/).map(line => line.split(/[\t，,]/));
         const lines=data.seats ? data.seats.map((_,i)=>[String(i)]) : data;
         const result = splitRoster(lines,count,ordered ? null : Math.random);
+        if(!data.seats)numbers=result.numbers;
         groups = data.seats ? result.groups.map(g=>g.map(id=>data.seats[+id])) : result.groups;
         preview(`· 重复 ${result.duplicate} · 空行 ${result.empty} · 超长或异常 ${result.skipped}`);
       } catch (e) { showError(e.message); }
@@ -418,7 +445,7 @@ export function createClassroom(host) {
       if (!selector.value) return;
       const d = saved[+selector.value].data;
       cancel(); raw=null; $('deskPaste').value = '';
-      groups = d.groups.map(g=>[...g]); count=groups.length;
+      numbers=[];groups = d.groups.map(g=>[...g]); count=groups.length;
       $('deskCount').value=count; $('groupNames').value=d.names.join('，'); selector.value=''; preview('· 已沿用分组，当前题库保持不变');
     };
     $('seatDownload').onclick=()=>{
@@ -428,17 +455,15 @@ export function createClassroom(host) {
         if (!pending && groups) downloadCsv('星穹战机-本节分组-含姓名.csv',[['投屏组号','组名','组内编号','学生姓名'],...groups.flatMap((g,i)=>g.map((v,j)=>[i+1,actual[i],j+1,v]))]);
       } catch (e) { showError(e.message); }
     };
-    $('deskBlank').onclick = () => { cancel(); raw = groups = null; $('deskPaste').value = ''; preview(); };
+    $('deskBlank').onclick = () => { cancel(); numbers=[];raw = groups = null; $('deskPaste').value = ''; preview(); };
     $('rosterSample').onclick = () => downloadCsv('星穹战机-班级名单.csv', [['姓名','学号（可选）'],...['一','二','三','四'].map((n,i)=>['飞行员'+n,i+1])]);
     if ($('hallNames')) $('hallNames').onclick = () => {
-      cancel(); raw = null; $('deskPaste').value = ''; groups = old.groups.map(g => [...g]); count = groups.length;
+      cancel(); raw = null; numbers=[];$('deskPaste').value = ''; groups = old.groups.map(g => [...g]); count = groups.length;
       $('deskCount').value = count; resetNames(); preview();
     };
-    const shelf=library.classes;
-    let selected=matchingClass(profile.groups,profile.names);
     const classTitle=$('classTitle'), picker=$('classPicker');
     const status=msg=>{ $('classNotice').textContent=msg || shelf.note; };
-    const snapshot=()=>JSON.stringify([classTitle.value,$('groupNames').value,groups,count,pending,$('deskPaste').value]);
+    const snapshot=()=>JSON.stringify([classTitle.value,$('groupNames').value,groups,numbers,count,pending,$('deskPaste').value]);
     let baseline;
     const canReplace=()=>baseline===snapshot() || confirm('切换后会放弃当前未保存的分组和班级名。继续吗？');
     function refreshClasses(message='') {
@@ -447,11 +472,12 @@ export function createClassroom(host) {
       classTitle.value=selected?.title || '';
       $('classRemove').disabled=index<0;
       $('classExport').disabled=!shelf.items.length;
+      $('backupFleet').disabled=!shelf.privateItems.length;
       status(message);
       baseline=snapshot();
     }
     function loadClass(item,message) {
-      selected=item;
+      selected=item; numbers=bindings(item);
       cancel(); raw=null; $('deskPaste').value='';
       groups=item?.groups.map(g=>g.slice()) || null;
       count=groups?.length || profile.plan.teams;
@@ -464,7 +490,7 @@ export function createClassroom(host) {
       if (pending) throw Error('请先预览新分组。');
       const names=$('groupNames').value.split(/[\n,，、]/).map(n=>n.trim());
       validateTeams(names,groups,count);
-      return {title:classTitle.value,names,groups};
+      return {title:classTitle.value,names,groups,numbers};
     }
     picker.onchange=()=>{
       const next=picker.value;
@@ -476,18 +502,41 @@ export function createClassroom(host) {
       try {
         if(!groups || pending) throw Error('请先导入或粘贴学生名单，预览分组后再保存。');
         if(!classTitle.value.trim()) {classTitle.focus();throw Error('请填写班级名称。');}
+        if(selected?.hangar){
+          const named=new Map(numbers.map(([name,no])=>[no,name]));
+          const removed=selected.hangar.pilots.filter(p=>!named.has(p.no)).length;
+          const renamed=selected.hangar.pilots.filter(p=>named.has(p.no)&&named.get(p.no)!==p.name).length;
+          if((removed||renamed)&&!confirm(`有 ${removed} 名学生的原机库将移除，${renamed} 名学生更名并沿用原学号的成长。建议先备份机库。确定保存吗？`))return;
+        }
         selected=shelf.save(selected,currentData());
+        numbers=bindings(selected);
         showError('');
         refreshClasses('已保存「'+selected.title+'」 · '+groups.flat().length+' 人。'+shelf.note);
       } catch(e){showError(e.message);}
     };
     $('classRemove').onclick=()=>{
-      if(!selected || !confirm('从已保存班级中删除「'+selected.title+'」？未保存的修改将丢失。已应用的课堂、导出文件和本地备份不受影响。'))return;
-      try{shelf.remove(selected);loadClass(null,'已删除该班。要清除本节名单，请使用「清场换班」。');}
+      if(!selected || !confirm('从已保存班级中删除「'+selected.title+'」？本班已保存的个人机库和未保存的编辑将删除。请先备份机库。已导出文件不受影响。'))return;
+      try{shelf.remove(selected);if(profile.classUid===selected.hangar?.uid)profile.classUid=null;loadClass(null,'已删除该班。要清除本节名单，请使用「清场换班」。');}
       catch(e){showError(e.message);}
     };
+    $('classNumbers').onclick=()=>{
+      if(!groups||pending)return;
+      editNumbers({groups,numbers,error:showError,apply:value=>{
+        numbers=value;
+        raw=groupedRows();$('deskPaste').value='';preview('· 请保存班级以启用机库');
+      }});
+    };
+    $('backupFleet').onclick=()=>{
+      try{downloadPlan(shelf.backup(),'私人机库备份-含姓名学号');}catch(e){showError(e.message);}
+    };
+    fileInput('restoreFleet',async f=>JSON.parse(await library.courseData(f)),data=>{
+      if(data?.format!=='starfighter.private-fleet')throw Error('请选择私人机库备份文件。');
+      if(!confirm('备份将导入为独立的新班级，含姓名、学号及成长记录。原班级保持不变，继续吗？'))return;
+      const added=shelf.restore(data);loadClass(added[0],`已恢复 ${added.length} 个班级的学生机库。`);
+    });
     $('classExport').onclick=()=>downloadPlan(shelf.serialize(),'全部已存班级-含姓名');
     fileInput('classFile',async f=>JSON.parse(await library.courseData(f)),data=>{
+      if(data?.format==='starfighter.private-fleet')throw Error('含学号的文件请用「恢复机库备份」。');
       const n=data?.classes?.length;
       if(!n) throw Error('请选择已导出的班级文件或含名单的课件。');
       if(!confirm('追加 '+n+' 个班级，重名自动编号。'+shelf.note+' 当前未保存的编辑将被替换，继续吗？'))return;
@@ -499,12 +548,13 @@ export function createClassroom(host) {
       try {
         const data=currentData();
         if(!groups)return;
+        const ids=new Map(numbers);
         const editor=$('classEditor');
         editor.hidden=false;
-        editor.innerHTML='<p>每行一人，可直接增删或更名。选中连续几行姓名后点「移动选中」，可批量换组。</p>'+
+        editor.innerHTML='<p>每行一人。带学号的学生格式为「姓名，学号」。更名时请保留学号。选中连续几行可批量换组。</p>'+
           '<div class="deskRow"><label for="classTarget">移到</label><select id="classTarget">'+list(data.names.map((name,i)=>[i,name]),0)+'</select>'+
           chip('classMove','移动选中')+'</div><div class="classGrid">'+groups.map((g,i)=>
-          '<label>'+esc(data.names[i])+'<textarea rows="5" autocomplete="off" spellcheck="false" data-group="'+i+'">'+esc(g.join('\n'))+'</textarea></label>').join('')+
+          '<label>'+esc(data.names[i])+'<textarea rows="5" autocomplete="off" spellcheck="false" data-group="'+i+'">'+esc(g.map(name=>ids.has(name)?name+'，'+ids.get(name):name).join('\n'))+'</textarea></label>').join('')+
           '</div><div class="deskRow">'+chip('classCancel','取消调整')+chip('classApply','应用调整')+'</div>';
         const inputs=all('#classEditor textarea');
         let focus;
@@ -526,8 +576,15 @@ export function createClassroom(host) {
         $('classCancel').onclick=done;
         $('classApply').onclick=()=>{
           try {
-            const next=inputs.map(el=>lines(el.value));
+            const assigned=[];
+            const next=inputs.map(el=>lines(el.value).map(line=>{
+              if(data.groups.some(group=>group.includes(line))&&!ids.has(line))return line;
+              const m=/^(.+)[，,\t]([^，,\t]+)$/.exec(line);
+              if(!m){if(ids.has(line))assigned.push([line,ids.get(line)]);return line;}
+              assigned.push([m[1].trim(),m[2].trim()]);return m[1].trim();
+            }));
             validateTeams(data.names,next,count);
+            numbers=assigned;
             groups=next;raw=null;$('deskPaste').value='';
             done(); preview('· 已调整，点「保存班级」可留到下次使用。');
           } catch(e){showError(e.message);}
@@ -547,8 +604,8 @@ export function createClassroom(host) {
     if (old.rows) options.push(['hall','大厅自选题库',old.rows.length]);
     saved.forEach((v,i) => options.push(['bank'+i,v.title,v.data.rows.length]));
     screen('BANK','选择课堂题库',`<div class="editSplit"><section><div class="presetGrid bankShelf">${options.map(([id,title,n])=>`<button data-subject="${id}" aria-pressed="${!profile.rows && +id===profile.plan.subject && !profile.needsBank}"><b>${esc(title)}</b><small>${n} 题</small></button>`).join('')}</div></section>
-      <section><div class="deskRow">${fileButton('courseFile','导入 Excel / CSV')}${chip('bankSample','下载模板 ↓')}</div>
-      <p>首张表依次填写题干、正确答案、三个干扰项、解析和题型。支持单选与判断题。单文件上限 5 MB。</p>
+      <section><div class="deskRow">${fileButton('courseFile','导入题库','.csv,.tsv,.xls,.xlsx,.json')}${chip('bankSample','下载模板 ↓')}</div>
+      <p>支持 Excel、CSV、TSV 和 JSON。题型可填单选、判断、数字填空、多选、排序、拼写或配图。多选和排序的答案用 | 分隔。</p>
       <button class="plainKey" id="courseManage">题库管理 · 导入课件</button>
       <div id="coursePreview" role="status"></div>
       <div id="keepCourse" hidden>${library.portable?'使用后自动保存到游戏文件 / 课堂数据':library.standalone?'独立课件请下载新 HTML 保存':'<label class="switch"><input type="checkbox" id="keepInClass">保存到此浏览器，清场后仍保留</label>'}</div></section></div>`,
@@ -577,7 +634,7 @@ export function createClassroom(host) {
         data.slice(0,3).map((r,i)=>`<p>${i+1}. ${esc(r[0])}</p>`).join('');
     }
     function unselect() { $('keepCourse').hidden=true; $('courseManage').textContent='题库管理 · 导入课件　›'; picked = null; go.disabled = true; $('coursePreview').replaceChildren(); for (const b of all('[data-subject]')) b.setAttribute('aria-pressed','false'); }
-    const cancel = fileInput('courseFile', async file=>({name:library.baseName(file.name),data:await worksheet(file)}), ({name,data}) => {
+    const cancel = fileInput('courseFile', async file=>({name:library.baseName(file.name),data:await questionSheet(file)}), ({name,data}) => {
       const {rows, warnings} = normalizeRows(data); select(rows,0,warnings,null,name);
     }, unselect);
     for (const button of all('[data-subject]')) button.onclick = () => {
@@ -720,7 +777,7 @@ export function createClassroom(host) {
       put('turnGoal', flying ? missionText(s.lesson) : '');
       put('nextLabel', next ? '下一棒' : '最后一棒');
       put('nextName', next || '准备结课');
-      const reading = pending ? `${current}，第${s.turn}题，${s.q.q.row[0]}。${s.q.list.map((a,i)=>(s.original ? i+1 : ['左','右'][i])+'，'+a).join('。')}${s.discussing ? '。讨论中，已停表。' : ''}` :
+      const reading = pending ? `${current}，第${s.turn}题，${s.q.q.row[0]}。${s.q.list.map((a,i)=>(s.original || s.q.typed || s.q.list.length>2 ? i+1 : ['左','右'][i])+'，'+a).join('。')}${s.discussing ? '。讨论中，已停表。' : ''}` :
         wait ? `${current}，${s.lead.answer == null?'时间到':'已锁定'}，等待老师揭晓` : reveal ? $('feedback').textContent + (next ? `。下一棒 ${next}` : '') : `${current}准备，${sending ? '等待老师发题，按回车出题' : missionText(s.lesson)}`;
       put('lessonReader',reading);
       if (!hudStats) hudStats = new LiveProgress(s);
@@ -818,7 +875,7 @@ export function createClassroom(host) {
       <small>按 B 可停表讨论，按回车恢复。重发保留已用时间。跳题保留原因并轮换，展示和补答均不计分。锁定后需先揭晓。</small>
       </section><section>${statsLine([['正确率',rate(stats.correct,stats.n,s.lesson)],['待参与',summaryCount(s,stats.players.length-stats.participated)],['最高连对',stats.peak]])}
       ${table(['组别','进度','正确率','连对','待参与'],stats.teams.map((t,i)=>[s.concealed ? `${i+1}组` : t.name,`${t.moved}/${p.rounds}`,rate(t.correct,t.n),s.members[i].streak,t.members.filter(v=>!v.submitted).length]))}
-      ${previous ? `<details><summary>${(asking || reveal) && previous.row[0]===s.q.q.row[0]?'本题先前误选':'展开易错点'} · 投屏时注意遮挡答案</summary><p>${esc(previous.row[0])}</p><p>${esc(previous.wrong.map(([v,n])=>`${v} ×${n}`).join(' · '))}　超时 ${previous.timeout} 次</p></details>` : '<small>尚未出现错题</small>'}
+      ${previous ? `<details><summary>${(asking || reveal) && previous.row[0]===s.q.q.row[0]?'本题先前误选':'展开易错点'} · 投屏时注意遮挡答案</summary><p>${esc(previous.row[0])}</p><p>${esc(previous.wrong.map(([v,n])=>`${studentText(previous.row,v)} ×${n}`).join(' · '))}　超时 ${previous.timeout} 次</p></details>` : '<small>尚未出现错题</small>'}
       </section></div>`, [['继续上课', hide, true]],hide);
     $('liveComfort').onclick = () => host.comfort(() => live(s));
     $('backupLesson').onclick = () => {
@@ -864,7 +921,7 @@ export function createClassroom(host) {
     if (!cards.length) return;
     // The class can try once more before opening the explanation. This cue
     // never leaves this card, even when moving back through the deck.
-    let index = Math.min(initial, cards.length - 1), revealed = false, vote = -1;
+    let index = Math.min(initial, cards.length - 1), revealed = false, vote = -1, attempt=null;
     screen('DEBRIEF','投屏讲评',`
       <div class="pilotNav boardNav"><strong id="boardIndex"></strong>
       <small>只看计分题 · 隐藏名单</small>${chip('boardBack','‹ 上一题')}</div>
@@ -881,13 +938,20 @@ export function createClassroom(host) {
       reveal.setAttribute('aria-expanded',String(revealed));
       reveal.setAttribute('aria-controls','boardCard');
       card.classList.toggle('shortCard',q.prompt.length<=26 && q.options.every(o=>o.text.length<=14));
-      card.innerHTML = `<h3>${esc(q.prompt)}</h3><div class="boardChoices">${q.options.map(({text,count},i)=>{
+      const illustration=q.image?`<img alt="本题配图" class="boardFigure" src="${esc(q.image)}">`:'';
+      card.innerHTML = `<h3>${esc(q.prompt)}</h3>${illustration}<div class="boardChoices">${q.options.map(({text,count},i)=>{
         const right = revealed && text === q.answer;
         const tag = revealed ? 'div' : 'button';
         const attr = revealed ? '' : ` data-vote="${i}" aria-pressed="${i===vote}"`;
         return `<${tag} class="boardOption${right?' boardRight':''}"${attr}><kbd>${i+1}</kbd><span>${esc(text)}</span>${revealed ? `<strong>${right?'✓ ':''}${count} 次</strong><i aria-hidden="true" style="width:${100*count/q.total}%"></i>` : ''}</${tag}>`;
-      }).join('')}</div>` + (revealed ? `<div class="boardFeedback"><small>${vote<0?'':`刚才选了 ${vote+1} · ${q.options[vote].text===q.answer?'答对了':'再想想'}　｜　`}答对 ${q.correct} / ${q.total} 次　·　超时 ${q.timeout} 次　·　补答不计入</small><b>正解　${esc(q.answer)}</b>${q.explanation ? `<p>${esc(q.explanation)}</p>` : ''}</div>` : '<p class="boardPrompt" id="boardCue"></p>');
-      if (!revealed) updateCue();
+      }).join('')}</div>` + (revealed ? `<div class="boardFeedback"><small>${attempt!==null?`刚才试答 · ${attempt?'答对了':'再想想'}　｜　`:vote<0?'':`刚才选了 ${vote+1} · ${q.options[vote].text===q.answer?'答对了':'再想想'}　｜　`}答对 ${q.correct} / ${q.total} 次　·　超时 ${q.timeout} 次　·　补答不计入</small><b>正解　${esc(q.answer)}</b>${q.explanation ? `<p>${esc(q.explanation)}</p>` : ''}</div>` : '<p class="boardPrompt" id="boardCue"></p>');
+      if (!revealed && q.exercise){
+        const host=card.querySelector('.boardChoices');
+        const pad=createAnswerPad(host,q.exercise,{submit:value=>{
+          attempt=value===q.exercise.right;pad.lock(true,value);toggle();
+        }});
+        $('boardCue').textContent=questionLabels[q.exercise.kind]+'　·　试答不计分';
+      }else if (!revealed) updateCue();
       card.focus({preventScroll:true});
       $('body').scrollTop = 0;
       if (revealed) {
@@ -913,12 +977,12 @@ export function createClassroom(host) {
     };
     function move(by) {
       if (index+by<0 || index+by>=cards.length) return;
-      index+=by; revealed=false; vote=-1; showCard();
+      index+=by; revealed=false; vote=-1; attempt=null;showCard();
     }
-    function toggle() { revealed=!revealed; if (!revealed) vote=-1; showCard(); }
+    function toggle() { revealed=!revealed; if (!revealed) {vote=-1;attempt=null;} showCard(); }
     previous.onclick = () => move(-1);
     card.onkeydown = e => {
-      if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return;
+      if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.target.closest('.answerPad')) return;
       if (/^(Digit|Numpad)[1-4]$/.test(e.code)) {
         e.preventDefault();
         if (!e.repeat) selectOption(Number(e.code.at(-1))-1);
@@ -945,7 +1009,7 @@ export function createClassroom(host) {
       const misses = s.records.filter(e=>e.team===i && e.student===j && e.graded && e.status!=='right');
       $('mySteps').innerHTML = statsLine([[s.groups?'我的贡献':'本组贡献',`${m.points} 分`],['答对',`${m.correct}/${m.n}`],['补答成功',`${m.recovery}/${m.extra}`],['小组总分',stats.teams[i].points]]) +
         `<p>${m.recovery ? '补答成功，继续保持！' : ''}${m.topics.size ? '下次重点练习 · '+esc([...m.topics].join('、')) : m.n ? '下一步 · 帮同组伙伴讲一题' : '下轮可以从热身侦察开始。'}</p>` +
-        (misses.length ? misses.map(r=>`<p>${esc(r.row[0])}<br>我的选择　${esc(r.choice ?? '未提交')}<br><b>正解　${esc(r.row[1])}</b><br>${esc(r.row[5])}</p>`).join('') : `<p>${m.n ? '本次计分题全部答对！' : '这次还没有计分题。'}</p>`);
+        (misses.length ? misses.map(r=>`<p>${esc(r.row[0])}<br>我的选择　${esc(studentText(r.row,r.choice) ?? '未提交')}<br><b>正解　${esc(answerText(r.row))}</b><br>${esc(r.row[5])}</p>`).join('') : `<p>${m.n ? '本次计分题全部答对！' : '这次还没有计分题。'}</p>`);
     };
   }
   function teacherReport(data, back, returnItem = -1) {
@@ -986,7 +1050,7 @@ export function createClassroom(host) {
       if (k === 'items') {
         root.innerHTML = `<small>按错误次数排序。区分度比较其余题成绩上、下各三分之一的答对率，至少 6 人且各有 2 道其他记录才估算。仅供教师参考。</small>` +
         (stats.items.map((q,i) => `<details class="itemRow" ${i===0?'open':''}><summary>${esc(q.row[0])}　<b>${rate(q.correct,q.n)} · ${q.difficulty}</b></summary>
-        <p>正解　${esc(q.row[1])}　${esc(q.row[5])}</p><p>错误 ${q.misses} / ${q.n}，其中超时 ${q.timeout} 次。${q.wrong.length ? '误选 '+esc(q.wrong.map(([v,n])=>`${v} ×${n}`).join('、')) : ''}</p>
+        <p>正解　${esc(answerText(q.row))}　${esc(q.row[5])}</p><p>错误 ${q.misses} / ${q.n}，其中超时 ${q.timeout} 次。${q.wrong.length ? '误选 '+esc(q.wrong.map(([v,n])=>`${studentText(q.row,v)} ×${n}`).join('、')) : ''}</p>
         <div class="reviewRow"><small>区分度 ${q.discrimination ?? '样本不足'} · 平均 ${mean(q)}</small>${q.misses ? `<button class="plainKey" data-project="${i}">投屏讲这题 ›</button>` : ''}</div></details>`).join('') || '<p>还没有计分题。</p>');
       }
       if (k === 'timeline') {
@@ -997,6 +1061,8 @@ export function createClassroom(host) {
           slider.value = i; const r = s.records[+slider.value];
           $('prevStep').disabled = +slider.value===0; $('nextStep').disabled = +slider.value===s.records.length-1;
           $('playback').innerHTML = `<b>第 ${r.turn} 轮 · ${esc(tn(r.team))} ${s.groups?esc(sn(r.team,r.student)):''}　${duration(r.at)}</b><p>${esc(r.row[0])}</p>
+            ${r.row[7]?`<img class="boardFigure" src="${esc(r.row[7])}" alt="本题配图">`:''}
+            ${requiresInput(r.row)?`<p>作答　${esc(studentText(r.row,r.choice)??'未提交')}<br>正解　${esc(answerText(r.row))}</p>`:''}
             <div class="traceAnswers">${r.choices.map((v,j)=>`<span class="${v===r.choice?'picked':''}">${j+1}. ${esc(v)} ${v===r.row[1]?'✓':''}</span>`).join('')}</div>
             <p>${r.practice?'补答　':''}${outcomes[r.status]} · ${esc(r.reason)} ${r.seconds.toFixed(1)} 秒　+${r.points} 分　${esc(r.row[5])}</p><small>按原选项顺序回放作答 · 题序编号 ${s.lesson.seed}</small>`;
         };
@@ -1025,7 +1091,7 @@ export function createClassroom(host) {
       render();
     };
     $('lessonScore').onclick = () => downloadCsv('星穹战机-课堂成绩'+(named()?'-含姓名':'-编号')+'.csv',reportLines(s,stats,named()));
-    $('lessonMissed').onclick = () => downloadCsv('星穹战机-课堂错题.csv',[sample[0],...stats.missed.map(q=>Array.from({length:6},(_,i)=>q.row[i]||'').concat('单选题'))]);
+    $('lessonMissed').onclick = () => downloadCsv('星穹战机-课堂错题.csv',questionTable(stats.missed.map(q=>q.row)));
     $('sameLesson').onclick = () => {
       host.lobby(); active = -1;
       profile = { ...data.snapshot,plan:{...s.lesson} };
@@ -1067,5 +1133,5 @@ export function createClassroom(host) {
     previousReport = data;
     studentReport(data);
   }
-  return {prepare,fromHall,live,attach,command,report,hud,focusStage,currentPlan:()=>profile.plan};
+  return {prepare,defaultRewards,rosterEditor,fromHall,live,attach,command,report,hud,focusStage,currentPlan:()=>profile.plan};
 }

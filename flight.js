@@ -1,3 +1,4 @@
+import { makeQuestion, requiresInput, canonical, selectedValue } from './questions.js';
 import { answerLimit, timingFor, timingDefaults } from './timing.js';
 'use strict';
 import { seedRandom } from './lesson.js';
@@ -582,7 +583,7 @@ class Flight {
           speed:0.265,id:++this.id,flash:0,fragment:true});
       }
     }
-    if (this.kills % 24 === 0) {
+    if (this.kills % (this.killsPerUpgrade || 24) === 0) {
       this.xp++;
       this.evolve();
     }
@@ -631,31 +632,41 @@ class Flight {
       this.deck = shuffled(this.bank, this.random);
       if (this.deck.length > 1 && this.deck.at(-1) === this.lastQuestion) this.deck.unshift(this.deck.pop());
     }
-    const q = this.deck.pop(),
-      wrong = shuffled(q.row.slice(2, 5).filter((v) => v && v !== q.row[1]), this.random)[0];
+    const q = this.deck.pop();
     this.lastQuestion = q;
-    const right = Number(this.random() > 0.5),
+    const detail = requiresInput(q.row) || q.row[7] ? makeQuestion(q,true,this.random) : null;
+    let right, choices;
+    if (detail) {
+      right=detail.right; choices=detail.list;
+    } else {
+      const wrong = shuffled(q.row.slice(2, 5).filter((v) => v && v !== q.row[1]), this.random)[0];
+      right = Number(this.random() > 0.5);
       choices = [wrong, wrong];
-    choices[right] = q.row[1];
+      choices[right] = q.row[1];
+    }
     let k = ['wing', 'split', 'shield', 'rocket', 'arc', 'power'][this.turn];
     if (this.stage > 1 && this.turn !== 0) k = this.roll(2)[0];
     if (!this.pool().includes(k)) k = 'power';
     this.turn++;
     this.state = 'question';
     this.goal = 0;
-    this.gate = { q, right, choices, k, left: this.delay, selected: -1, z: 0.31 };
+    this.gate = { q, right, choices, ...(detail?{detail}:{}), k, left: this.delay, selected: -1, z: 0.31 };
     this.signal('question', this.gate);
   }
   answer(i) {
     if (this.state !== 'question') return;
-    const a = this.gate,
-      ok = a.right === i;
+    const a = this.gate;
+    if (a.detail && i!==-1) {
+      i=canonical(a.detail,i);
+      if(i===null)return;
+    }
+    const ok = a.right === i;
     this.answered++;
     this.state = 'run';
     // A danger zone may delay a prompt. Custom gaps start at the actual answer.
     this.questionAt = this.customTiming ? this.t + this.timing.gap : this.timing.first + this.turn * this.timing.gap;
     this.gate = null;
-    this.goal = i === -1 ? 0 : i ? 0.58 : -0.58;
+    this.goal = i === -1 || a.detail ? 0 : i ? 0.58 : -0.58;
     this.safe = Math.max(this.safe, 0.75);
     this.dangerAt = Math.max(this.dangerAt, this.t + 1.1);
     if (ok) {
@@ -664,12 +675,12 @@ class Flight {
       this.cash += 4;
       this.fill(12, true);
       this.equip(a.k);
-    } else this.errors.push({ row: a.q.row, choice: i === -1 ? '未作答' : a.choices[i] });
+    } else this.errors.push({ row: a.q.row, choice: i === -1 ? '未作答' : a.detail ? selectedValue(a.detail,i) : a.choices[i] });
     this.signal('answer', { ok, gate: a, i });
   }
   steer(x) {
     this.goal = clamp(x, -0.91, 0.91);
-    if (this.state === 'question') this.gate.selected = Math.abs(x) > 0.13 ? Number(x > 0) : -1;
+    if (this.state === 'question' && !this.gate.detail) this.gate.selected = Math.abs(x) > 0.13 ? Number(x > 0) : -1;
   }
   tickQuestion(dt) {
     // Let the shockwave finish while the game clock and power-up timers are held.
@@ -707,6 +718,82 @@ class Flight {
     this.x += vx * dt;
     this.tilt += (vx / 4.25 - this.tilt) * (1 - Math.exp(-dt * 10));
     this.fill(dt * 1.9);
+    this.advanceRoute(dt);
+    if (this.state !== 'run') return;
+    const b = this.boss;
+    if (this.t >= this.nextOrb) {
+      this.orbs.push({ x: this.random() < 0.5 ? -0.61 : 0.61, z: 1 });
+      this.nextOrb += this.mission === 4 ? 4.55 : 9.1;
+    }
+    for (let o of this.orbs) {
+      o.z -= dt * 0.43;
+      if (Math.abs(o.z) < 0.065 && Math.abs(o.x - this.x) < 0.26) {
+        this.cash += 5;
+        this.points += 300;
+        this.supplies++;
+        this.fill(14);
+        this.signal('orb', { x: o.x, z: o.z });
+        o.collected = true;
+      }
+    }
+    compact(this.orbs, liveOrb);
+    if (!this.freeze && this.t >= this.dangerAt && this.canWarn()) this.warn();
+    let dodge = false,
+      closeCall = false;
+    for (const h of this.hazards) {
+      h.t -= dt;
+      if (!h.done && h.t <= 0) {
+        h.done = true;
+        const gap = Math.abs(this.x - h.x) - h.r;
+        if (gap <= 0) this.hurt(h.damage ?? ((b ? 27 : 18) + Math.min(16, this.stage - 1)));
+        if (h.group) {
+          // A staggered meteor shower can pay at most once, after the final impact.
+          const group = h.group;
+          group.hit ||= gap <= 0;
+          group.close ||= gap < 0.093;
+          if (--group.remaining === 0 && !group.hit) {
+            dodge = true;
+            closeCall ||= group.close;
+          }
+        } else if (gap > 0) {
+          dodge = true;
+          closeCall ||= gap < 0.093;
+        }
+      }
+    }
+    if (this.state !== 'run') return;
+    if (dodge && this.safe === 0) {
+      this.dodges++;
+      if (closeCall) {
+        this.perfect++;
+        this.fill(18);
+        this.points += 350;
+        this.over = Math.max(this.over, 1.2);
+        this.signal('perfect');
+      } else {
+        this.fill(9);
+        this.points += 175;
+        this.signal('dodge');
+      }
+    }
+    compact(this.hazards, liveHazard);
+    for (const e of this.foes) {
+      e.flash = Math.max(0, e.flash - dt);
+      e.slow = Math.max(0, (e.slow || 0) - dt);
+      e.z -= e.speed * dt * (this.freeze ? 0 : e.slow ? 0.32 : 1);
+      if (!this.freeze) this.flyEnemy(e, dt);
+      if (e.z < 0.045 && e.z > -0.05 && Math.abs(this.x - e.x) < (e.kind === 'tank' ? 0.19 : 0.12)) {
+        this.hurt(e.kind === 'tank' ? 22 : 12);
+        e.hp = 0;
+        this.signal('boom', e);
+        if (this.state !== 'run') return;
+      }
+    }
+    compact(this.foes, inRange);
+    this.fireWeapons(dt);
+  }
+  canWarn() { return this.boss || this.t < 30 + this.extension; }
+  advanceRoute(dt) {
     if (!this.freeze && this.t >= this.waveAt && (this.t < 29 + this.extension || this.boss)) this.spawn();
     if (this.mode === 'survival' && this.t >= this.stageDuration) {
       this.state = 'loot';
@@ -749,78 +836,22 @@ class Flight {
       this.points += 100;
       this.cash += 2;
     }
-    if (this.t >= this.nextOrb) {
-      this.orbs.push({ x: this.random() < 0.5 ? -0.61 : 0.61, z: 1 });
-      this.nextOrb += this.mission === 4 ? 4.55 : 9.1;
-    }
-    for (let o of this.orbs) {
-      o.z -= dt * 0.43;
-      if (Math.abs(o.z) < 0.065 && Math.abs(o.x - this.x) < 0.26) {
-        this.cash += 5;
-        this.points += 300;
-        this.supplies++;
-        this.fill(14);
-        this.signal('orb', { x: o.x, z: o.z });
-        o.collected = true;
+  }
+  flyEnemy(e, dt) {
+    if (e.role === 'seeker') {
+      if (e.z > 0.39) e.x += clamp(this.x-e.x,-dt*0.33,dt*0.33);
+      else if (!e.committed) {
+        e.committed = true;
+        if (Math.abs(this.x-e.x)<0.24) this.signal('pursuit',e);
       }
+    } else e.x = e.home + Math.sin(e.seed + this.time * 2) * (e.kind === 'dart' ? 0.21 : 0.085);
+    if (e.role === 'medic' && e.z < 0.89 && (e.healAt -= dt) <= 0) {
+      e.healAt = 1.3;
+      const ally = this.foes.find(a=>a!==e && a.hp>0 && a.hp<a.max && Math.hypot(a.x-e.x,a.z-e.z)<0.64);
+      if (ally) { ally.hp = Math.min(ally.max, ally.hp + 18); this.signal('arc',[e,ally]); }
     }
-    compact(this.orbs, liveOrb);
-    if (!this.freeze && this.t >= this.dangerAt && (b || this.t < 30 + this.extension)) this.warn();
-    let dodge = false,
-      closeCall = false;
-    for (const h of this.hazards) {
-      h.t -= dt;
-      if (!h.done && h.t <= 0) {
-        h.done = true;
-        if (Math.abs(this.x - h.x) <= h.r) this.hurt((b ? 27 : 18) + Math.min(16, this.stage - 1));
-        else {
-          dodge = true;
-          closeCall ||= Math.abs(this.x - h.x) - h.r < 0.093;
-        }
-      }
-    }
-    if (this.state !== 'run') return;
-    if (dodge && this.safe === 0) {
-      this.dodges++;
-      if (closeCall) {
-        this.perfect++;
-        this.fill(18);
-        this.points += 350;
-        this.over = Math.max(this.over, 1.2);
-        this.signal('perfect');
-      } else {
-        this.fill(9);
-        this.points += 175;
-        this.signal('dodge');
-      }
-    }
-    compact(this.hazards, liveHazard);
-    for (const e of this.foes) {
-      e.flash = Math.max(0, e.flash - dt);
-      e.slow = Math.max(0, (e.slow || 0) - dt);
-      e.z -= e.speed * dt * (this.freeze ? 0 : e.slow ? 0.32 : 1);
-      if (!this.freeze) {
-        if (e.role === 'seeker') {
-          if (e.z > 0.39) e.x += clamp(this.x-e.x,-dt*0.33,dt*0.33);
-          else if (!e.committed) {
-            e.committed = true;
-            if (Math.abs(this.x-e.x)<0.24) this.signal('pursuit',e);
-          }
-        } else e.x = e.home + Math.sin(e.seed + this.time * 2) * (e.kind === 'dart' ? 0.21 : 0.085);
-        if (e.role === 'medic' && e.z < 0.89 && (e.healAt -= dt) <= 0) {
-          e.healAt = 1.3;
-          const ally = this.foes.find(a=>a!==e && a.hp>0 && a.hp<a.max && Math.hypot(a.x-e.x,a.z-e.z)<0.64);
-          if (ally) { ally.hp = Math.min(ally.max, ally.hp + 18); this.signal('arc',[e,ally]); }
-        }
-      }
-      if (e.z < 0.045 && e.z > -0.05 && Math.abs(this.x - e.x) < (e.kind === 'tank' ? 0.19 : 0.12)) {
-        this.hurt(e.kind === 'tank' ? 22 : 12);
-        e.hp = 0;
-        this.signal('boom', e);
-        if (this.state !== 'run') return;
-      }
-    }
-    compact(this.foes, inRange);
+  }
+  fireWeapons(dt) {
     const s = this.stats;
     if ((this.fused.has(2) || this.level >= 5) && (this.laserTime -= dt) <= 0) {
       this.laserTime = this.level === 6 ? 1.55 : 2.7;

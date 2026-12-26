@@ -8,7 +8,7 @@ class OfflineAssets(HTMLParser):
    for key,value in attrs:
     if key in ('src','href','poster') and value:assert value.startswith(('data:','#')), (tag,value[:48])
 ROOT=Path(__file__).resolve().parent
-NAME='星穹战机 2.0'
+NAME='星穹战机 3.0'
 PAGE=NAME+'.html'
 BUNDLE=NAME+'-完整项目.zip'
 TEACHER_BUNDLE='教师课堂包-'+NAME+'.zip'
@@ -16,7 +16,7 @@ TEACHER_FOLDER=NAME+'-教师课堂包'
 FILES=[PAGE,'实机预览.jpg','实机飞行演示.webp','README.md','课堂示例/分组示例.csv','课堂示例/题库示例.csv']
 FILES+='package.json package-lock.json build.cjs layout.html style.css super.css game.js library.js classes.js bank.js flight.js squad.js world.js light.js icons.js .gitignore'.split()
 FILES+='test.mjs super-test.mjs regression.mjs performance.mjs flow.mjs stress.mjs watch.py browser_watch.py playtest.py preview.py sizes.py light_test.py verify.py classroom_test.py options_test.py test_import.py recovery_test.py campaign.py regression_ui.py ui_clock.py flow_ui.py performance_ui.py release.py'.split()
-FILES+=['art/'+n for n in 'cloudport.svg origin.webp jade.webp dusk.webp orbit.webp MaShanZheng.txt nova00.webp nova03.webp nova08.webp pilots.json questions.json SheetJS.txt title.woff2 skybreak.mp3 xlsx.full.min.js'.split()]
+FILES+=['art/'+n for n in 'cloudport.svg origin.webp jade.webp dusk.webp orbit.webp MaShanZheng.txt nova00.webp nova03.webp nova08.webp pilots.json questions.json seven.json SheetJS.txt title.woff2 skybreak.mp3 xlsx.full.min.js'.split()]
 
 FILES+='aurora.css motion.js sound.js interceptor.js valley.js orbit.js detail_test.py display_test.py workshop_test.py stability.py suite.py atmosphere.py stills.js stills.py lens.py look.py roundtrip.py touch_test.py motion_capture.py collage.py'.split()
 FILES+='academy.css lesson.js classroom.js checkpoint.js session.js campaign.js replay.js lesson_test.mjs tour_test.mjs teacher_ui.py academy_ui.py checkpoint_ui.py tour_ui.py audio_ui.py'.split()
@@ -28,12 +28,23 @@ FILES+=['desktop/package.json','desktop/main.cjs','desktop/check.cjs','desktop/p
 TEACHER_FILES=[PAGE,'教师使用指南.html',*CLASS_PLANS,'课堂示例/分组示例.csv','课堂示例/题库示例.csv']
 MODELS=['art/'+f'{mode}{i}{k}.webp' for mode,n,ls in [('hero',3,[1]),('reverse',3,[1]),('boss',3,range(3)),('drone',4,[0]),('flight',3,range(1,7)),('angle',3,range(1,7))] for i in range(n) for k in ls]
 FILES+=MODELS
+FILES+=['desktop/question-schema.cjs','desktop/hangar-schema.cjs','desktop_portable_test.py','migration_ui.py','fleet.js','fleet-session.js','fleet-controls.js','fleet-rig.js','fleet-hangar.js','fleet_test.mjs','fleet_results.mjs','fleet_ui.py','questions.js','tactics.js','tactical-hud.js','answer-pad.js','patrol.js','question_test.mjs','question_ui.py','tactic_stress.mjs']
+FILES+='star.css deck.css formation.js multiplayer_ui.py renderer_swaps.py patrol_ui.py patrol_soak.py active_time_ui.py sectors.js sector-geometry.js star-flight.js star-map.js star-fx.js arsenal.js barrage.js sector_sky.py star_test.mjs star_ui.py UPGRADE-3.0-LOG.md'.split()
+FILES+=['art/sector'+str(i)+'.webp' for i in range(2,10)]
+
+FIELD_GUIDE=NAME+'-飞行手册.html'
+FILES+=[FIELD_GUIDE,'field-guide.htm.in','field_guide.mjs','field_guide_ui.py']
 
 def verify():
+ import subprocess
  from guide_build import build
+ subprocess.run(['node','field_guide.mjs','--check'],cwd=ROOT,check=True)
+ field=(ROOT/FIELD_GUIDE).read_text('utf8')
+ assert field.count('data:image/webp;base64,')==13 and field.count('<tr data-id=')==100
+ assets=OfflineAssets();assets.feed(field);assets.close()
  build(check=True)
  guide=(ROOT/'教师使用指南.html').read_text('utf8')
- assert '<title>星穹战机 2.0 · 教师使用指南</title>' in guide and guide.count('data:image/jpeg;base64,')==14
+ assert '<title>星穹战机 3.0 · 教师使用指南</title>' in guide and guide.count('data:image/jpeg;base64,')==14
  assert all(term in guide for term in ('打印一页课堂操作卡','按时间安排每组题数','讲解课堂','清场换班','保留姓名'))
  assert not any(key in guide for key in ['http://','https://','wxid_','__FILES__','C:\\Users\\'])
  assets=OfflineAssets();assets.feed(guide);assets.close()
@@ -51,7 +62,7 @@ def verify():
   f=ROOT/name
   if not f.is_file() or not f.stat().st_size or not f.resolve().is_relative_to(ROOT) or f.is_symlink():raise FileNotFoundError(f)
  data=(ROOT/PAGE).read_text(encoding='utf-8-sig')
- assert '<title>星穹战机 2.0</title>' in data
+ assert '<title>星穹战机 3.0</title>' in data
  # The browser may accept a TrueType file mislabeled as WOFF2. Check both
  # the source container and the actual embedded face in the offline game.
  font=(ROOT/'art/title.woff2').read_bytes()
@@ -60,7 +71,7 @@ def verify():
  assert all(key in data for key in ['教师中心','课堂档案','课堂已暂停','教师复盘','错题巩固','备份进度','勋章与称号','回看本局飞行','视听设置','游戏设置','首题前飞行','题间飞行','立即出题','老师发题','nova.sunchase4.'])
  meta=json.loads((ROOT/'package.json').read_text('utf8'))
  lock=json.loads((ROOT/'package-lock.json').read_text('utf8'))
- assert all(item['name']=='nova-sunchase-1' and item['version']=='2.0.0' for item in [meta,lock,lock['packages']['']])
+ assert all(item['name']=='nova-sunchase-1' and item['version']=='3.0.0' for item in [meta,lock,lock['packages']['']])
  assert json.loads((ROOT/'desktop/package.json').read_text('utf8'))['version']==meta['version']
  for entry in ('index.html','pages/index.html'):
   if (ROOT/entry).is_file():assert (ROOT/entry).read_bytes()==(ROOT/PAGE).read_bytes(),entry
@@ -93,6 +104,6 @@ def package():
  os.replace(full,ROOT/BUNDLE)
  os.replace(classroom,ROOT/TEACHER_BUNDLE)
  print('Verified full project',len(FILES),'files and teacher bundle',len(TEACHER_FILES),'files')
- for name in [PAGE,'教师使用指南.html',BUNDLE,TEACHER_BUNDLE]:
+ for name in [PAGE,'教师使用指南.html',FIELD_GUIDE,BUNDLE,TEACHER_BUNDLE]:
   payload=(ROOT/name).read_bytes();print(name,len(payload),'bytes',hashlib.sha256(payload).hexdigest())
 if __name__=='__main__':package()

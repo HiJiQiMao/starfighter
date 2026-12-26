@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>星穹战机 3.0 · 百关飞行手册</title>
+<style>
+:root{color-scheme:dark;--base:#071326;--panel:#101f35;--ink:#f2f7ff;--sub:#bed0e4;--edge:#2e435e;--blue:#80e7ff;--yellow:#ffda87;--round:19px;--side:clamp(15px,4.6vw,78px);font:16px/1.6 system-ui,'Microsoft YaHei UI','PingFang SC',sans-serif}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,dl,dd,ol{margin:0}
+[hidden]{display:none!important}
+body{color:var(--ink);background:radial-gradient(ellipse at 80% 0,#193d64 0,transparent 68%) no-repeat 50% 0/100% 820px,var(--base);font-variant-numeric:tabular-nums}
+main,footer,nav{max-width:calc(1180px + var(--side)*2);margin:auto;padding:0 var(--side)}
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--blue);text-decoration:underline;text-underline-offset:.33em}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:3px}
+nav{display:flex;align-items:center;gap:clamp(15px,3vw,32px);padding-block:24px;font-weight:600;font-size:15px;color:var(--sub)}
+nav a:first-child{display:flex;align-items:center;gap:12px;margin-right:auto;color:var(--ink);font-size:18px}
+nav span{font-size:13px;color:var(--blue);font-weight:650}
+nav svg{width:34px;height:34px}
+.intro{padding:36px 0 22px;position:relative;border-top:1px solid var(--edge)}
+h1{font-size:clamp(32px,5vw,56px);letter-spacing:.018em;line-height:1.12;font-weight:780}
+.intro p{margin-top:16px;max-width:49em;color:var(--sub);font-size:clamp(15px,1.75vw,18px)}
+.intro b{color:var(--yellow);font-weight:650}
+.tools{display:grid;grid-template-columns:minmax(198px,1.25fr) minmax(122px,.8fr) minmax(194px,1.4fr) auto auto;gap:12px;align-items:end;padding:14px 0 12px}
+label{font-size:14px;color:var(--sub);min-width:0;font-weight:600}
+button,select,input{display:block;line-height:1.4;font-family:inherit;font-size:16px;font-weight:600;min-height:46px;border:1px solid #476481;border-radius:11px;background:#10263f;color:var(--ink);padding:9px 13px;min-width:0;max-width:100%}
+select,input{margin-top:6px;width:100%;font-weight:500}
+input::placeholder{color:#b1c2d6}
+button,select{cursor:pointer}
+button:hover,select:hover{border-color:var(--blue)}
+button:disabled{opacity:.6;cursor:default}
+#print{color:#081a2b;background:var(--blue);border-color:var(--blue)}
+#count{display:block;margin:4px 0 16px;color:var(--blue);font-size:15px;font-weight:600}
+#empty{text-align:center;padding:50px 13px;background:var(--panel);border-radius:var(--round)}
+article{margin-bottom:28px;overflow:hidden;border:1px solid var(--edge);background:var(--panel);border-radius:var(--round);scroll-margin:16px}
+article header{position:relative;isolation:isolate;display:flex;align-items:end;justify-content:space-between;gap:24px;min-height:175px;padding:25px clamp(18px,3vw,32px);background:#0c1d33;color:#fff}
+article header img,article header:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+article header:after{content:'';background:linear-gradient(90deg,#061225e8,rgba(3,11,24,.34) 75%),linear-gradient(0deg,#061326bb,transparent 70%);z-index:-1}
+.zone{color:var(--tint);letter-spacing:.07em;font-size:15px;font-weight:700}
+article h3{font-size:clamp(26px,3vw,34px);line-height:1.35;margin-block:4px 6px}
+article p{font-size:16px;line-height:1.55;max-width:41em}
+.carrier{flex:none;display:grid;gap:7px;padding:14px 18px;border:1px solid #ffffff4d;background:#061223cd;border-radius:14px;max-width:100%;min-width:27%;font-size:16px}
+.carrier span{font-size:14px;font-weight:650;color:var(--tint)}
+.carrier strong{font-weight:600}
+table{border-collapse:collapse;width:100%;text-align:left;table-layout:fixed;line-height:1.55;font-size:16px}
+table th,table td{padding:13px clamp(10px,1.5vw,22px);overflow-wrap:anywhere}
+thead{color:var(--sub);font-size:14px;background:#0b192c}
+thead th:nth-child(1){width:8%}thead th:nth-child(2){width:18%}thead th:nth-child(3){width:12%}thead th:nth-child(4){width:22%}thead th:nth-child(5){width:22%}thead th:last-child{width:18%}
+tbody tr{border-top:1px solid #293d56}
+tbody tr:hover{background:#162c47}
+tbody tr[data-kind=elite]{background:#17304b}
+tbody tr[data-kind=flagship]{background:linear-gradient(90deg,#433526aa,transparent)}
+tbody td{color:#d3e0f2}tbody th{font-size:17px;font-weight:650}
+td b{font-size:18px;color:var(--tint)}
+tbody small{display:inline-block;white-space:nowrap;margin-left:8px;padding:1px 6px;border:1px solid currentColor;border-radius:6px;vertical-align:2px;font-size:12px;color:#a1dfed}
+[data-kind=flagship] small{color:var(--yellow)}
+#ships,#foes{padding-top:24px;scroll-margin:8px}
+h2{font-size:clamp(25px,3.2vw,34px);line-height:1.3}
+h2+p{margin:10px 0 20px;color:var(--sub)}
+.fleet{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:0 0 20px}
+.ship{padding:0 20px 22px;border-radius:var(--round);border:1px solid var(--edge);background:radial-gradient(ellipse 70% 48% at 50% 20%,#28476b,transparent),var(--panel)}
+.ship img{width:100%;height:clamp(150px,17vw,216px);object-fit:contain;display:block}
+.ship h3{font-size:24px;color:var(--tint)}.ship small{font-size:16px;font-weight:550;margin-left:13px}
+.ship p{margin:8px 0 14px;color:var(--sub)}
+.ship ol{list-style:none;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:9px;font-size:15px}
+.ship li{display:flex;align-items:center;gap:7px}
+.ship b{color:var(--tint);font-size:13px;border-radius:50%;background:#081428;display:grid;place-items:center;width:23px;height:23px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:0 32px}
+dl div{border-top:1px solid var(--edge);display:flex;gap:20px;padding:15px 0}dt{min-width:4.4em;font-weight:650}dd{color:var(--sub)}
+footer{display:flex;gap:24px;justify-content:space-between;font-size:15px;color:var(--sub);padding-block:38px 52px}
+.top{position:fixed;z-index:3;bottom:16px;right:16px;display:grid;place-items:center;width:46px;height:46px;border:1px solid #536c85;border-radius:50%;background:#0e223de8;color:var(--blue);box-shadow:0 2px 20px #0005;font-size:25px;line-height:1}
+.top:hover{text-decoration:none;background:#163357}
+@media screen and (max-width:1030px){
+ .tools{grid-template-columns:1.5fr 1fr auto auto;gap:10px}.tools label:nth-child(3){grid-column:1/3;grid-row:2}.tools label:nth-child(2){grid-column:2/-1}
+ table :is(td,th){padding:12px 10px}table{font-size:15px}tbody th{font-size:16px}tbody small{display:table;margin:4px 0 0}
+ .fleet{grid-template-columns:1fr}.ship{display:grid;grid-template-columns:28% 1fr;column-gap:24px;padding:20px}.ship img{grid-row:1/4;align-self:center}.ship ol{grid-template-columns:repeat(3,1fr)}
+}
+@media screen and (max-width:800px){
+ nav{padding-block:18px;font-size:14px;gap:16px}nav span{display:none}nav a:first-child{gap:7px;font-size:16px}nav svg{width:26px;height:26px}
+ .intro{padding-block:24px 12px}article header{display:block;padding:20px 18px}.carrier{margin-top:16px;display:inline-grid;padding:10px 14px;gap:4px;font-size:15px}.carrier span{font-size:13px}
+ table,tbody,tr,td,th{display:block}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ tbody tr{display:grid;grid-template-columns:43px 1fr;gap:0 5px;padding:13px 18px 14px}table :is(td,th){padding:2px 0}tbody th{font-size:18px}tbody small{display:inline-block;margin:0 0 0 10px}
+ tbody td[data-label]{grid-column:1/-1;display:grid;grid-template-columns:6em 1fr;padding:3px 0}td[data-label]:before{content:attr(data-label);font-size:14px;color:var(--sub);line-height:1.65}
+ dl{grid-template-columns:1fr}.ship ol{grid-template-columns:1fr 1fr}.ship{column-gap:16px}
+}
+@media screen and (max-width:580px){
+ nav{flex-wrap:wrap;gap:12px 20px}nav a:first-child{flex-basis:100%}nav span{display:block;font-size:13px}
+ .tools{grid-template-columns:minmax(148px,1.36fr) minmax(110px,1fr)}.tools label:nth-child(2){grid-column:auto}.tools label:nth-child(3){grid-column:1/-1}
+ select,input,button{font-size:15px;padding:8px 7px}select{font-size:14px}.ship{display:block;padding:0 16px 18px}.ship img{height:172px}.ship ol{gap:10px 5px}
+ .top{width:42px;height:42px;bottom:10px;right:8px}footer{padding-right:54px}article{margin-bottom:18px}article p{font-size:15px}
+}
+@media print{
+ @page{size:A4;margin:13mm}
+ :root{color-scheme:light;font-size:10pt;--ink:#111;--sub:#343e4d;--edge:#bcc4cc}
+ body,article,article header,article tr,.ship,thead,.carrier,.ship b{background:white!important;color:#111!important}
+ nav,.tools,.top,article header img,article header:after,footer,.ship img,#empty{display:none!important}main{max-width:none;padding:0}
+ .intro{padding:0 0 6pt;border:0}.intro p,h2+p,#count{font-size:10pt;margin:5pt 0;color:#333}h1{font-size:19pt}h1:before{content:'星穹战机 3.0 · '}
+ article{break-inside:avoid;margin:0 0 10pt;border-radius:5pt;overflow:visible}article header{padding:7pt;min-height:0;align-items:center;gap:7pt}.zone,article h3{display:inline;font-size:12pt;margin-right:5pt}
+ article p,.carrier,.carrier span{font-size:9pt}.carrier{padding:0;gap:2pt;min-width:0}.carrier strong{font-size:9pt}
+ article header,.carrier{border:none}table,thead,tbody th,td b,tbody small{font-size:8.8pt}table th,table td{padding:3pt 4pt}tbody small{font-size:7pt;padding:0 2pt;margin-left:3pt;vertical-align:1pt}
+ tbody tr{border-color:#ccd1d7}thead{border-top:1px solid var(--edge)}tbody td,.zone,.carrier span,.intro b,.ship h3,td b,tbody small,dt,.ship b{color:#111!important}
+ #ships{break-before:page;padding-top:0}h2{font-size:16pt}.fleet{grid-template-columns:1fr;gap:7pt;margin-bottom:4pt}.ship{padding:8pt;border-radius:5pt;break-inside:avoid}.ship h3{font-size:13pt}.ship small,.ship ol{font-size:10pt}.ship p{margin:2pt 0 4pt}.ship ol{grid-template-columns:repeat(6,1fr);gap:2pt}.ship li{gap:2pt}.ship b{width:auto;height:auto;font-size:10pt}dl div{gap:6pt;padding:6pt 0}dl{column-gap:12pt}
+ body.filtered :is(#ships,#foes){display:none}
+}
+</style>
+</head>
+<body id="top">
+<nav aria-label="手册章节"><a href="#top"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#7de6ff" d="M20 2L3 31l14-6 3-14 3 14 14 6z"/><path fill="#ffda87" d="M16 29l4-6 4 6-4 9z"/></svg>星穹战机<span>3.0</span></a><a href="#levels">百关航线</a><a href="#ships">战机进化</a><a href="#foes">特种机识别</a></nav>
+<main>
+<section id="levels" aria-labelledby="title">
+<div class="intro"><h1 id="title">百关飞行手册</h1><p>每个星域的第 5 关迎战双精英，第 10 关挑战三阶段旗舰。<br>击破目标拿第一星，保留至少一半耐久拿第二星。<b>第三星</b>在纯空战中看关卡目标，答题空战中要至少答一题且全部答对。</p></div>
+<div class="tools">
+<label>星域<select id="region"><option value="">全部星域</option>{{FILTER}}</select></label>
+<label>关卡类型<select id="kind"><option value="">全部类型</option><option value="normal">常规关</option><option value="elite">双精英</option><option value="flagship">旗舰</option></select></label>
+<label>查找关卡<input type="search" id="query" placeholder="输入关号、任务或敌机名" maxlength="40" autocomplete="off"></label>
+<button type="button" id="reset">清空筛选</button><button type="button" id="print">打印手册</button>
+</div>
+<output aria-live="polite" id="count">共 100 关</output>
+<p id="empty" hidden>没有符合条件的关卡。换个关键词或清空筛选再试。</p>
+<div id="zones">{{ZONES}}</div>
+</section>
+<section id="ships" aria-labelledby="shipTitle"><h2 id="shipTitle">战机进化</h2><p>六阶依次需要 0、2、4、7、10、14 点局内经验。每击落 9 架敌机或得到一次强化，经验就会增加。已装配的个人战机可从更高阶起飞。</p><div class="fleet">{{SHIPS}}</div></section>
+<section id="foes" aria-labelledby="foeTitle"><h2 id="foeTitle">特种机识别</h2><p>优先处理能修复、传递装甲的目标。遇到锁定，等预警固定后再变向。</p><dl>{{ROLES}}</dl></section>
+</main>
+<footer><span>星穹战机 3.0　·　离线飞行手册</span><a href="#top">回到顶部</a></footer>
+<a class="top" href="#levels" aria-label="回到关卡筛选" hidden>↑</a>
+<script>
+(() => {
+  const $=id=>document.getElementById(id);
+  const region=$('region'), kind=$('kind'), query=$('query'), up=document.querySelector('.top');
+  const zones=Array.from(document.querySelectorAll('article'),node=>({
+    node, rows:Array.from(node.querySelectorAll('tbody tr'),row=>({
+      row, text:row.textContent+node.querySelector('h3').textContent+(row.dataset.kind==='flagship'?node.querySelector('.carrier').textContent:'')
+    }))
+  }));
+  function filter(){
+    const term=query.value.normalize('NFKC').trim();
+    const number=/^(?:第\s*)?(\d+)\s*关?$/.exec(term);
+    let shown=0,areas=0;
+    for(const {node,rows} of zones){
+      let n=0;
+      for(const {row,text} of rows){
+        const yes=(!region.value||node.dataset.zone===region.value)&&(!kind.value||row.dataset.kind===kind.value)&&
+          (!term||(number?Number(row.dataset.id)===Number(number[1]):text.includes(term)));
+        row.hidden=!yes;
+        if(yes)n++;
+      }
+      node.hidden=!n;
+      shown+=n;
+      if(n)areas++;
+    }
+    const filtered=!!(term||region.value||kind.value);
+    document.body.classList.toggle('filtered',filtered);
+    $('count').textContent=`${areas} 个星域 · ${shown} / 100 关`;
+    $('print').textContent=filtered?'打印筛选结果':'打印手册';
+    $('print').disabled=!shown;
+    $('empty').hidden=!!shown;
+  }
+  region.addEventListener('change',filter);
+  kind.addEventListener('change',filter);
+  query.addEventListener('input',filter);
+  $('reset').onclick=()=>{region.value=kind.value=query.value='';filter();query.focus({preventScroll:true});};
+  $('print').onclick=()=>window.print();
+  const scroll=()=>{up.hidden=window.scrollY<550;};
+  window.addEventListener('scroll',scroll,{passive:true});
+  window.addEventListener('pageshow',()=>{filter();scroll();});
+  filter();
+})();
+</script>
+</body>
+</html>

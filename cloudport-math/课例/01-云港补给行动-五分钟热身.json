@@ -26,6 +26,11 @@
       "gap": 1.25,
       "reveal": 2.5,
       "manual": false
+    },
+    "rewards": {
+      "mode": "finish",
+      "count": 2,
+      "floor": false
     }
   },
   "rows": [

@@ -5,7 +5,7 @@ import io,sys,csv,json,threading,http.server,functools,shutil
 ROOT=Path(__file__).resolve().parent
 out=ROOT/'test-out'/'bank-v2'
 out.mkdir(exist_ok=True,parents=True)
-game=ROOT/'星穹战机 2.0.html'
+game=ROOT/'星穹战机 3.0.html'
 def sheet(n=25):
     stream=io.StringIO()
     writer=csv.writer(stream)

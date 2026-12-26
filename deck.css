@@ -1,0 +1,325 @@
+/* Four direct routes and one compact row for the classic sortie. Keep the aircraft
+   unobstructed and use height as well as width to size projecting touch displays. */
+#app #home #deck {
+  --w:min(32.7vw,57vh);--gap:min(.57vw,.86vh);--nose:min(.88vw,1.55vh);
+  position:absolute;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:1.21fr 1fr 1fr .92fr;gap:var(--gap);width:var(--w);height:32.9%;
+  top:42.7%;left:5.9%;font:700 min(1.94vw,3.28vh)/1.3 var(--hud);color:#fff;
+  filter:drop-shadow(0 .12em .32em #020f234f);pointer-events:none;
+}
+#app #home #deck button {
+  --cone:polygon(var(--nose) 0,100% 0,calc(100% - var(--nose)) 100%,0 100%);
+  min-width:0;display:flex;align-items:center;justify-content:flex-start;gap:.72em;
+  padding:0 1.39em 0 1.07em;font:inherit;letter-spacing:.055em;white-space:nowrap;
+  clip-path:var(--cone);color:#fff;background:linear-gradient(104deg,#09254ef5,#0b2e53e6 53%,#09203aca);
+  box-shadow:inset 0 1px #c4eaff6b,inset 0 -1px #8dbed942;overflow:hidden;
+}
+#app #home #deck button:nth-child(-n+3){grid-column:1/-1}
+#app #home #deck button::before {content:'';position:absolute;left:0;top:0;height:100%;width:calc(.5 * var(--nose) + .18em);transform:skewX(-11deg);background:#83d8ff}
+#app #home #deck button svg {width:1.22em;height:1.1em;color:#b3e5ff;flex:none}
+#app #home #deck button small {margin-left:auto;color:#d8edff;font-size:.66em;font-weight:600;letter-spacing:.05em}
+#app #home #deck #quickDuel {font-size:1.19em;font-weight:900;color:#121e34;padding-left:.9em;gap:.58em;padding-right:.91em;background:linear-gradient(104deg,#ffa733,#ffdb81 68%,#ffb542 82%,#ffc752);box-shadow:inset 0 2px #fff1b8,inset 0 -3px #e08327}
+#app #home #deck #quickDuel b {font-style:italic;letter-spacing:.09em}
+#app #home #deck #quickDuel small {margin:0;font:italic 900 .69em/1.16 Arial,sans-serif;letter-spacing:.015em;color:#fff2bf;background:#192a43;clip-path:polygon(11% 0,100% 0,89% 100%,0 100%);padding:.12em .57em .07em .43em}
+#app #home #deck #quickDuel svg {color:#10233b;stroke-width:2}
+#app #home #deck #quickDuel svg:last-child {width:.89em;height:.89em;margin-left:auto;transform:skew(-10deg)}
+#app #home #deck #quickDuel::before {background:#fff5c9}
+#app #home #deck #quickDuel::after {content:'';position:absolute;top:0;left:-40%;height:100%;width:34%;background:linear-gradient(110deg,transparent,#fff7,transparent);animation:sweep 5.7s ease-in-out infinite}
+#app #home #deck :is(#fleetBtn,#moreBtn){justify-content:center;font-size:.81em;gap:.55em;padding:0;background:linear-gradient(105deg,#132a47e8,#183d5ac7);font-weight:650}
+#app #home #deck :is(#moreBtn,#fleetBtn)::before,#app #home #deck #moreBtn::after {display:none}
+#app #home #deck button:hover {filter:brightness(1.26);transform:translateX(.24em)}
+#app #home #deck button:active {filter:brightness(.94);transform:scale(.978)}
+#app #home #deck button:focus-visible {box-shadow:inset 0 0 0 .15em #fff;filter:brightness(1.22)}
+#app #home #actionRow {left:6.05%;width:min(32.6vw,57vh);height:6.3%;bottom:14.25%;font-size:min(1.27vw,2.12vh);justify-content:space-between;gap:.52em}
+#app #home #classic {display:flex;align-items:center;background:#0718309c;border-radius:.42em;border:1px solid #a2d3ff52;padding:.18em;gap:.12em}
+#app #home #actionRow button {font:600 1em/1.4 var(--hud);border-radius:.3em;letter-spacing:.03em;white-space:nowrap;min-width:0;width:auto;height:2.29em;color:#d9e6f9;padding:0 .66em;display:flex;gap:.22em;align-items:center;justify-content:center}
+#app #home #classic button[aria-pressed=true] {color:#fff;background:#33516f;box-shadow:inset 0 0 0 1px #bdd9ff46}
+#app #home #classic #launchBtn {clip-path:none;box-shadow:none;background:transparent;color:#ffd482;padding:0 .55em 0 .72em;font-weight:750}
+#app #home #classic #launchBtn:before {display:none}
+#app #home #actionRow #bankBtn {padding:0;gap:.47em;flex:1 1 auto}
+#app #home #actionRow #bankBtn svg {width:1.1em}
+#app #home #actionRow #bankBtn b {font-size:1em;font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#app #home #bestRow {bottom:6.93%;font-size:min(1.16vw,1.91vh);gap:.45em;color:#abbfd6;white-space:nowrap}
+#app #home #difficulty {height:2.48em}
+@media(min-aspect-ratio:6/5){
+  #app #home #wordmark {top:17.2%;font-size:min(7.93vw,12.68vh);width:min(30vw,48.8vh)}
+  #app #home #deck {width:min(35vw,57vh)}
+  #app #home #actionRow {width:min(35vw,57vh)}
+}
+@media(min-aspect-ratio:6/5) and (max-height:580px){
+  #app #home #wordmark{top:15%;font-size:12.2vh;width:47.7vh}
+  #app #home #deck {top:39.4%;height:35.9%;width:min(38.4vw,64vh);font-size:min(2.34vw,3.92vh)}
+  #app #home #actionRow{width:min(38.4vw,64vh);height:8%;bottom:13.1%;font-size:min(1.5vw,2.67vh)}
+  #app #home #bestRow{font-size:min(1.45vw,2.4vh);bottom:4.7%}
+}
+@media(max-aspect-ratio:6/5){
+  #app #home #wordmark{font-size:min(13.1vw,6.8vh);width:min(53vw,30vh);top:11.8%}
+  #app #home #deck {--nose:min(1.62vw,1.14vh);--gap:min(1vw,.76vh);left:4.5%;width:91%;top:61.68%;height:14.22%;grid-template-rows:1fr 1fr;grid-template-columns:repeat(2,minmax(0,1fr));font-size:clamp(12px,min(4.11vw,2.95vh),27px)}
+  #app #home #deck button:nth-child(-n+3),#app #home #deck #quickDuel,#app #home #deck #fleetBtn {display:grid;grid-column:auto;grid-template-columns:auto auto;align-content:center;justify-content:center;justify-items:start;gap:0 .58em;font-size:1em;font-weight:750;letter-spacing:.045em;padding:0;line-height:1.3}
+  #app #home #deck button:nth-child(-n+3) svg:first-child,#app #home #deck #fleetBtn svg {grid-row:1/3;width:1.45em;height:1.45em}
+  #app #home #deck button:nth-child(-n+3) small,#app #home #deck #quickDuel small{font-size:.7em;line-height:1.28;margin:0;letter-spacing:0}
+  #app #home #deck #quickDuel svg:last-child {display:none}
+  #app #home #deck #fleetBtn {background:linear-gradient(104deg,#09254ef5,#0b2e53e6 53%,#09203aca)}
+  #app #home #deck #fleetBtn:before {display:block}
+  #app #home #deck #fleetBtn:after {content:'改装 · 排行';font-size:.7em;letter-spacing:0;color:#d8edff}
+  #app #home #deck #moreBtn {position:absolute;right:0;top:106%;height:38%;width:28%;font-size:.75em;background:none;clip-path:none;box-shadow:none;gap:.32em}
+  #app #home #actionRow {width:64%;height:5.42%;bottom:17.84%;left:4.82%;font-size:clamp(10px,min(2.98vw,1.94vh),18px);gap:.29em}
+  #app #home #actionRow button {padding:0 .5em;letter-spacing:0;height:clamp(23px,4.4vh,50px)}
+  #app #home #actionRow #bankBtn {gap:.14em}
+  #app #home #actionRow #bankBtn svg,#app #home #actionRow #launchBtn svg{display:none}
+  #app #home #bestRow {bottom:10.1%;font-size:clamp(10px,min(3vw,1.99vh),18px);justify-content:center}
+}
+@media(max-aspect-ratio:6/5) and (max-height:650px){
+  #app #home #tailNumber{bottom:48.7%}#app #home .pilotCue{bottom:44%}#app #home #pilots{bottom:43.5%}
+  #app #home #deck {top:58.9%;height:16.2%}
+  #app #home #bestRow {bottom:9.17%}
+  #app #home #extras {bottom:1.4%}
+}
+@media(prefers-reduced-motion:reduce){#app #home #deck #quickDuel::after{animation:none}#app #home #deck button{transition:none}}
+@media(max-aspect-ratio:6/5){#app #home #extras{height:42px;bottom:1%}}
+@media(min-aspect-ratio:6/5) and (max-height:440px){#app #home #extras{height:42px;top:0}}
+/* The start action is in the modal footer, independent of the scrollable setup. */
+#app #panel.readyRoom{width:min(94vw,51em);font-size:clamp(15px,2.15vmin,23px);border:1px solid #c0e4ff47;border-top:3px solid #ffc96c;border-radius:1em;background:linear-gradient(131deg,#12324f,#08192e 60%)}
+#app #panel.readyRoom #kicker {letter-spacing:.18em}
+#app #panel.readyRoom #body {touch-action:pan-y;scroll-padding-block:1em}
+#app #panel.readyRoom #matchInstructions{color:#d0e5f7;line-height:1.53;margin-block:.66em;font-size:.935em}
+#app #panel .readyTabs,#app #panel .extraSorties,#app #panel .defendRow,#app #panel .readyTeams{display:flex;align-items:center;justify-content:space-between;gap:.47em;margin:.38em auto}
+#app #panel .extraSorties{margin-top:.88em}
+#app #panel .extraSorties button,#app #panel .readyTabs button,#app #panel .readyTeams button,#app #panel .defendRow button,#app #panel .readyBank button,#app #panel.readyRoom #chooseShips button {flex:1;max-width:100%;height:auto;min-height:44px;clip-path:none;transform:none;padding:.56em .86em;font:700 1em/1.32 var(--hud);background:#163a5b;border:1px solid #80ccf750;color:#cdeaff;border-radius:.52em;white-space:normal;letter-spacing:.02em;touch-action:manipulation}
+#app #panel .readyBank button,#app #panel .readyTeams button{flex:0 0 auto;font-size:.92em}
+#app #panel .readyBank{gap:.5em;flex-wrap:wrap}
+#app #panel .readyBank span,#app #panel .readyTeams span{margin-right:auto}
+#app #panel .readyTabs button[aria-pressed=true],#app #panel .readyTeams button[aria-pressed=true],#app #panel .defendRow #defend{background:#ffce73;color:#111b31;border-color:#ffe897}
+#app #panel .readyTeams{flex-wrap:wrap;justify-content:flex-end;gap:.55em;padding:.76em 0}
+#app #panel.readyRoom #chooseShips {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:.5em 0;gap:.78em}
+#app #panel.readyRoom #chooseShips > div{--team:#ff967d;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.28em .49em;align-items:center;padding:.5em .77em .8em;border-radius:.69em;clip-path:none;min-width:0;border:1px solid #ff8f7859;border-top:2px solid var(--team);background:radial-gradient(ellipse at 50% 10%,#823b50a6,#1f253eb5 72%)}
+#app #panel.readyRoom #chooseShips > div+div {--team:#74e7ff;border-color:#58b6e370;border-top-color:var(--team);background:radial-gradient(ellipse at 50% 10%,#0c6284ad,#102b46b5 72%)}
+#app #panel.readyRoom #chooseShips :is(img.squadModel,span.miniShip){height:clamp(50px,10.8vh,128px);width:100%;margin:0;object-fit:contain;grid-column:1/-1;justify-self:center;filter:drop-shadow(0 .18em .76em #0011217f)}
+#app #panel.readyRoom #chooseShips :is(b,span:not(.miniShip)){width:100%;grid-column:1/-1;text-align:center;font-size:1.04em;font-style:normal;line-height:1.42;color:var(--team);margin:0;overflow-wrap:anywhere}
+#app #panel.readyRoom #chooseShips span:not(.miniShip){font-size:.85em;color:#c6def3}
+#app #panel.readyRoom #chooseShips button {margin:.31em 0 0;padding:.42em .29em;font-size:.92em;background:#07193290;border-color:#9ce4fb61}
+#app #panel.readyRoom #chooseShips button[data-seat] {color:#fff2d4;border-color:var(--team)}
+#app #panel.readyRoom #chooseShips span+button[data-seat]{grid-column:1/-1}
+#app #panel.readyRoom :is(.field,.rosterTools,.timerField){margin:0;padding:.45em 0;min-width:0}
+#app #panel.readyRoom .rosterTools{gap:.57em;font-size:.94em;display:flex;flex-wrap:wrap}
+#app #panel.readyRoom .rosterTools span{font-size:.92em;color:#c4dbed}
+#app #panel.readyRoom #matchAdvanced {margin:0;background:none;border:none}
+#app #panel.readyRoom #matchAdvanced summary {padding:.55em .14em;font-size:.94em;color:#abd8fa;line-height:1.58;cursor:pointer}
+#app #panel.readyRoom .readySettings {display:flex;justify-content:space-between;border-top:1px solid #82b3d73d;gap:1.8em;align-items:center}
+#app #panel.readyRoom .readySettings .field{border:0;gap:1em;flex:1;display:flex;align-items:center;padding-block:.14em;white-space:nowrap}
+#app #panel.readyRoom .readySettings .timerField{flex:1.58;gap:.7em;border:none}
+#app #panel.readyRoom .field select {padding:.52em .64em;min-width:5em;max-width:74%;font:600 1em var(--hud);color:#ecf7ff;border-radius:.45em;background:#082036}
+#app #panel .defendRow {margin:.65em 0;gap:.53em;padding:.65em .67em;border-radius:.76em;background:linear-gradient(107deg,#704c2666,#162e4d7a);border:1px solid #ffcf672e;flex-wrap:wrap}
+#app #panel .defendRow div {display:grid;gap:.28em;flex:auto;min-width:35%;line-height:1.48;text-align:left;color:#ffd48f}
+#app #panel .defendRow small {font-size:.84em;color:#c0daed}
+#app #panel .defendRow button {flex:0 1 auto;align-self:stretch}
+#app #panel :is(.extraSorties,.readyTabs,.defendRow,.readyBank,.readyTeams) button:hover,#app #panel.readyRoom #chooseShips button:hover {filter:brightness(1.19);box-shadow:inset 0 0 0 1px #fff8}
+@media(max-height:685px){
+ #app #panel.medium.readyRoom:has(#rounds){padding:.63em 1em}
+ #app #panel.readyRoom #kicker{display:none}
+ #app #panel.readyRoom #matchInstructions{font-size:.86em;margin:.4em 0}
+ #app #panel.readyRoom #chooseShips :is(img.squadModel,span.miniShip){height:8vh}
+ #app #panel.readyRoom #chooseShips>div{padding:.18em .46em .38em;gap:.08em .45em}
+ #app #panel.readyRoom :is(.field,.rosterTools,.timerField){padding:.22em 0}
+}
+@media(max-width:730px){
+ #app #panel.medium.readyRoom:has(#rounds){padding:.91em .69em}
+ #app #panel.readyRoom .readySettings {display:block}
+ #app #panel.readyRoom .readySettings .field {gap:.3em;padding:.38em 0}
+ #app #panel.readyRoom #chooseShips{gap:.42em}
+ #app #panel.readyRoom #chooseShips>div{padding:.31em .39em .66em;gap:.17em}
+ #app #panel.readyRoom #chooseShips button{grid-column:1/-1;font-size:.87em;padding:.36em .14em;min-height:40px}
+ #app #panel.readyRoom #chooseShips :is(img.squadModel,span.miniShip){height:8.3vh}
+ #app #panel .defendRow>div{min-width:100%}
+ #app #panel .defendRow button{flex:auto;font-size:.93em;padding-inline:.5em}
+ #app #panel .readyBank button,#app #panel .readyTeams button{padding:.47em .62em}
+ #app #panel .readyBank span{flex-basis:100%}#app #panel .readyBank button{flex:1}
+ #app #panel.readyRoom .rosterTools{font-size:.89em;gap:.32em}
+}
+@media(max-width:390px){#app #panel.readyRoom .field select{max-width:57%}#app #panel.readyRoom .readySettings .timerField{gap:.34em}#app #panel.readyRoom .paceLink{padding:.34em}}
+/* Two stable, equal touch regions. A single mute button remains next to pause. */
+#app[data-squad=team] #tools #audio,#app[data-squad=pair] #tools #audio{display:grid}
+#app[data-view=flight]:is([data-squad=pair],[data-squad=team]) #tools #musicBtn{display:none}
+#app.inLesson #onDeck {right:calc(var(--rim) + 108px)}
+#app #battle .side.grounded{--c:#ffe28c;background:#321729e6;border-color:#ffcba2}
+#app #battle .side.grounded small {color:#ffe879}
+#app #battle[data-patrol=duel] .lock.u0,#app #battle[data-patrol=coop] .lock.u0{--c:#ff9987}
+#app #battle[data-patrol=duel] .lock.u1,#app #battle[data-patrol=coop] .lock.u1{--c:#77dcff}
+#app:not(.inLesson) #battle:is([data-patrol=duel],[data-patrol=coop]) #challenge .lock {min-width:0;max-width:none;background:linear-gradient(180deg,#9c3d4338,#20142e3a)}
+#app:not(.inLesson) #battle:is([data-patrol=duel],[data-patrol=coop]) #challenge .lock.u1 {background:linear-gradient(180deg,#187bb04d,#103b5430)}
+#app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge .lock button[data-answer] {clip-path:none;border-radius:.43em;box-shadow:inset 0 -2px var(--c);color:#f7fbff;font-size:clamp(18px,2.94vmin,38px);min-height:clamp(46px,7vh,86px);line-height:1.3;touch-action:manipulation;letter-spacing:.02em}
+#app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge .lock button[data-answer] span{overflow-wrap:anywhere;min-width:0;white-space:pre-wrap}
+#app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge .lock button[data-answer] kbd{transform:none;border-radius:.28em;font-weight:800}
+#app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge .lock button.yes {background:#056348;box-shadow:inset 0 0 0 2px #55efba}
+#app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge .lock button.no {background:#652d42;box-shadow:inset 0 0 0 2px #ffb9a8}
+#app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge {animation:none;touch-action:pan-y;scrollbar-gutter:stable both-edges}
+#app #battle[data-chart] #teamGuide {display:none}
+#app #formationStrip{position:absolute;display:grid;gap:clamp(4px,1vw,19px);left:3%;bottom:2.7%;width:94%;grid-template-columns:repeat(var(--slots),minmax(0,1fr));pointer-events:none;color:#fff;font:650 clamp(13px,2.27vmin,33px)/1.38 var(--hud);font-variant-numeric:tabular-nums}
+#app.inLesson #formationStrip{bottom:max(11.2vh,78px)}
+#app #formationStrip .formationSeat{position:relative;background:linear-gradient(140deg,#123354e6,#06172de8);border-radius:.56em;border:1px solid #a5d2ff44;min-width:0;overflow:hidden;text-align:center;box-shadow:0 5px 12px #01091b36;padding:.5em .62em .69em;display:grid;align-items:center;column-gap:.34em;grid-template-columns:minmax(0,1fr) auto}
+#app #formationStrip .formationSeat.inFront {background:linear-gradient(120deg,#234562f2,#0e2942f7);box-shadow:0 0 0 1px var(--seat),0 .53em 1.7em #00132952}
+#app #formationStrip .formationSeat.inFront b::before{content:'▸ ';color:#ffdc88}
+#app #formationStrip .formationSeat b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--seat);text-align:left}
+#app #formationStrip .formationSeat strong {font-size:1.04em;white-space:nowrap;justify-self:end}
+#app #formationStrip .formationSeat i{position:absolute;bottom:0;left:0;width:100%;height:.27em;background:var(--seat);transform-origin:left;transition:transform .34s ease-out}
+#app #formationStrip.racing .formationSeat{height:clamp(78px,17.5vh,216px);grid-template-columns:42% minmax(0,1fr);grid-template-rows:1fr 1fr 1fr;padding:.46em .86em .6em;overflow:visible}
+#app #formationStrip.racing .formationSeat strong{grid-row:2;justify-self:start;font-size:1.19em}
+#app #formationStrip.racing .formationSeat i{border-radius:1em}
+#app #formationStrip.racing .formationSeat:after{content:attr(data-distance);align-self:center;color:#c6ddf2;font-size:.83em;white-space:nowrap;text-align:left;padding-bottom:.3em}
+#app #formationStrip .seatFrame {grid-column:2;grid-row:1/4;display:flex;align-items:center;width:100%;height:100%;min-width:0;transform-origin:50% 75%;isolation:isolate}
+#app #formationStrip .seatFrame .miniShip{display:block;width:100%;height:100%;margin:0;filter:drop-shadow(0 .18em .29em #030613)}
+#app #formationStrip .seatFrame canvas {width:100%;height:100%;object-fit:contain;display:block}
+#app #formationStrip .surging .seatFrame {animation:rushLift .99s cubic-bezier(.18,.88,.35,1) both}
+#app #formationStrip .surging .seatFrame::before {content:'';position:absolute;inset:-4% 4%;z-index:-1;background:repeating-conic-gradient(from 30deg,#fff0 0 11deg,#a8f9ff 12deg 13deg,#fff0 14deg 21deg);mask-image:radial-gradient(ellipse,#0000 28%,#000 61%,#0000 71%)}
+@keyframes rushLift {0%,100%{transform:translateY(0) scale(1)}31%,52%{transform:translateY(-18%) scale(1.33);filter:drop-shadow(0 .18em .54em var(--seat))}}
+@keyframes rushRays {0%,100%{opacity:0}37%{opacity:1}}
+#app #formationStrip .surging .seatFrame::before {animation:rushRays .98s}
+#app #battle[data-chart=race] #strikeCall {bottom:22%}
+#app.inLesson #battle[data-chart=race] #strikeCall {bottom:30%}
+#app #battle[data-chart=damage] #strikeCall,#app #battle[data-chart=points] #strikeCall {bottom:12%}
+#app #battle[data-chart][data-crowd=many] #strikeCall {bottom:17.5%}
+#app #battle[data-chart] #midNote {bottom:30%}
+#app #battle[data-chart] .seats {gap:clamp(3px,.54vw,11px)}
+#app #battle[data-crowd=many] .seats {font-size:clamp(12px,1.83vmin,28px)}
+@media(min-height:480px) and (min-width:840px){
+  #app #battle[data-chart=race] #strikeCall {left:79%;bottom:31%}
+  #app.inLesson #battle[data-chart=race] #strikeCall {bottom:32%}
+  #app:not(.inLesson) #battle:is([data-chart=race],[data-patrol=coop],[data-patrol=duel]) #challenge:not(.usesPad):not(.illustrated) {top:14.6%;transform:translateX(-50%);max-height:44vh;width:94vw}
+  #app:not(.inLesson) #battle[data-patrol=coop] #challenge:not(.usesPad):not(.illustrated) {max-height:37.5vh}
+  #app #battle[data-chart=race] #challenge:not(.usesPad):not(.illustrated) .lock {max-width:none;width:100%}
+  #app #battle[data-chart=race] #challenge:not(.usesPad):not(.illustrated) .lock>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));justify-content:center}
+  #app #battle[data-chart=race] #challenge:not(.usesPad):not(.illustrated) .lock>div:has(button:last-child:nth-child(2)){grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app #battle[data-chart=race] #challenge .lock button[data-answer]:nth-child(3):last-child{grid-column:auto}
+  #app.inLesson #battle[data-chart=race] #challenge {top:max(15%,96px);transform:translateX(-50%);width:93vw;max-height:calc(58vh - 48px)}
+  #app.inLesson #battle[data-chart=race] #challenge.usesPad{max-height:calc(58vh - 54px)}
+}
+@media(min-width:840px) and (min-height:480px) and (min-aspect-ratio:31/25){
+  #app #battle[data-chart=damage][data-patrol=raid] #challenge,
+  #app:not(.inLesson) #battle[data-chart=damage][data-patrol=raid] #challenge:is(.reveal,.illustrated,.usesPad,.many) {width:48vw;left:2.63%;top:49%;transform:translateY(-50%);max-height:64vh;padding:.61em .94em .9em;animation:none}
+  #app.inLesson #battle[data-chart=damage][data-patrol=raid] #challenge {top:46%;max-height:min(56vh,calc(91vh - 208px));padding-top:0}
+  #app #battle[data-chart=damage][data-patrol=raid] #challenge #task {font-size:clamp(19px,min(2.06vw,3.88vmin),49px);line-height:1.39;padding:.38em .25em}
+  #app #battle[data-chart=damage][data-patrol=raid] #challenge #taskImage {max-height:18vh}
+  #app #battle[data-chart=damage] #strikeCall {bottom:13.2%;left:74%;font-size:clamp(15px,2.68vmin,36px)}
+  #app #battle[data-chart=damage] #midNote,#app.inLesson #battle[data-chart=damage] #briefTurn{top:47%;left:26%;max-width:48%;min-width:0;bottom:auto}
+  #app.inLesson #battle[data-chart=damage] #strikeCall {bottom:19%}
+}
+@media(max-width:1170px){#app #battle[data-crowd=many] .seats{grid-template-columns:repeat(var(--row),minmax(0,1fr))}}
+@media(max-width:840px),(max-height:480px){
+ #app #battle[data-chart] #formationStrip {width:97vw;left:1.5vw;font-size:clamp(11px,1.84vmin,15px);gap:.43em;bottom:2vh}
+ #app.inLesson #battle[data-chart] #formationStrip{bottom:max(10.74vh,66px)}
+ #app #battle[data-chart] #formationStrip .formationSeat{padding:.29em .38em .49em}
+ #app #battle[data-chart] #formationStrip.racing .formationSeat{height:14vh;min-height:66px;grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto}
+ #app #battle[data-chart] #formationStrip.racing .formationSeat :is(b,strong){justify-self:center;max-width:100%;grid-row:auto}
+ #app #battle[data-chart] #formationStrip.racing .seatFrame{grid-column:1;grid-row:2}
+ #app #battle[data-chart] #formationStrip.racing .formationSeat:after {display:none}
+ #app #battle[data-chart] #formationStrip.seats .formationSeat {grid-template-columns:1fr;grid-template-rows:auto auto}
+ #app #battle[data-chart] #formationStrip.seats .formationSeat :is(b,strong){text-align:center;justify-self:center;max-width:100%}
+ #app #battle[data-chart] #strikeCall {bottom:17.7%;font-size:clamp(13px,3.42vmin,20px)}
+ #app.inLesson #battle[data-chart] #strikeCall {bottom:24%}
+ #app #battle .side.s1 {right:91px}
+ #app.inLesson #onDeck {right:95px}
+ #app #battle[data-chart] #challenge,#app:not(.inLesson) #battle[data-chart] #challenge:not([hidden]){max-height:55vh;top:47%}
+ #app.inLesson #battle[data-chart] #challenge:not([hidden]){max-height:calc(67vh - 92px);top:42%}
+}
+@media(max-width:650px){
+ #app #battle .side.s1{right:2vw}
+ #app.inLesson #onDeck{right:51px}
+ #app[data-squad=team] #tools,#app[data-squad=pair] #tools{top:5px;right:4px;gap:4px}
+ #app:is([data-squad=team],[data-squad=pair]) #tools #audio{position:absolute;right:0;top:47px}
+ #app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge .lock button[data-answer] {font-size:clamp(15px,4vmin,21px)}
+}
+@media(max-height:479px){
+ #app #battle[data-chart] #formationStrip.racing .seatFrame{grid-column:1/3;grid-row:2}
+ #app #battle[data-chart] #formationStrip.racing .formationSeat {height:14vh;min-height:44px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr)}
+ #app #battle[data-chart] #formationStrip.seats .formationSeat {grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto}
+ #app.inLesson #battle[data-chart] #formationStrip {bottom:54px}
+ #app.inLesson #battle[data-chart] #challenge:not([hidden]) {top:44%;max-height:calc(100vh - 190px)}
+ #app:not(.inLesson) #battle[data-chart] #challenge:not([hidden]){max-height:calc(100vh - 153px);top:51%}
+ #app #battle[data-chart] #strikeCall {font-size:13px;bottom:17%}
+}
+@media(prefers-reduced-motion:reduce){#app #formationStrip .surging .seatFrame,#app #formationStrip .surging .seatFrame:before{animation:none}#app #formationStrip i{transition:none}}
+/* The result must be readable before the controls, even after a long passage. */
+#app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge.reveal {display:flex;flex-direction:column;align-items:stretch}
+#app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge.reveal > *{flex:none}
+#app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge.reveal :is(#roundLabel,.timebar){display:none}
+#app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge.reveal #feedback {order:-1;display:block;margin:0 auto .33em;background:#14385966;color:#b0f9da;padding:.42em .55em;max-height:none;line-height:1.42;overflow-wrap:anywhere;max-width:100%;border-radius:.42em;white-space:pre-wrap}
+#app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge.reveal #explainNext {position:sticky;bottom:0;align-self:center;z-index:3}
+#app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge.reveal .lock button[data-answer]{min-height:36px;padding-block:.32em;font-size:clamp(16px,2.55vmin,33px)}
+#app:not(.inLesson) #battle[data-patrol=coop] #challenge:not(.usesPad):not(.illustrated) .lock button[data-answer]{min-height:clamp(38px,6.45vh,86px);padding-block:.33em}
+#app #battle[data-chart=race] #challenge .lock>div:has(button:last-child:nth-child(3)):not(.answerPad){grid-template-columns:repeat(3,minmax(0,1fr))}
+#app #battle[data-chart=damage] #formationStrip:before{content:'伤害占比';position:absolute;bottom:calc(100% + .56em);color:#deefff;font-size:.82em;font-weight:700;text-shadow:0 1px 4px #081928;letter-spacing:.07em}
+#app #battle[data-chart] #formationStrip.seats .formationSeat{padding-inline:.46em;column-gap:.18em}
+#app[data-squad=team] .crateFlash{left:26%;bottom:15.5%;max-width:94vw}
+#app[data-squad=pair] .crateFlash{bottom:1.8%}
+/* Keep both touch targets exposed between simultaneous manual casts. */
+#app[data-squad=pair] #battle[data-patrol=""] ~ #skipCut{right:50%;transform:translateX(50%);bottom:1.6%;min-width:clamp(56px,18vw,7em)}
+#app[data-squad=team] #skipCut{right:1.8%;top:13%;bottom:auto}
+#app #battle .side.s1{right:max(9vw,115px)}
+@media(max-width:1120px){
+ #app :is(#battle[data-patrol],#battle) {--controls:105px;--play:calc(100vw - var(--controls))}
+ #app #battle .side,#app #battle .side.s1,#app #battle #matchTop,#app.inLesson #battle #onDeck{min-width:0;max-width:none;top:9px;width:calc(.306 * var(--play));font-size:clamp(11px,1.52vw,15px);padding:.36em .52em;line-height:1.29}
+ #app #battle #matchTop{left:calc(.5 * var(--play));padding-inline:.2em;transform:translateX(-50%);width:calc(.323 * var(--play))}
+ #app #battle .side{left:1vw}
+ #app #battle .side.s1,#app.inLesson #battle #onDeck{right:var(--controls);left:auto}
+ #app:is([data-squad=team],[data-squad=pair]) #tools{top:7px;right:6px;gap:4px}
+ #app #battle #formationStrip.racing .formationSeat strong{font-size:1em}
+ #app #battle #formationStrip.racing .formationSeat{padding-inline:.54em}
+}
+@media(max-width:650px) and (min-height:480px){
+ #app :is(#battle[data-patrol],#battle){--controls:51px}
+ #app #battle .side {grid-template-columns:1fr;gap:2px}
+ #app #battle .side :is(span,small,b){grid-column:1/-1;font-size:1em;text-align:center;line-height:1.2}
+ #app #battle .side span{font-size:.9em}
+ #app #battle #matchRound{white-space:normal;overflow-wrap:anywhere;line-height:1.32}
+ #app:not(.inLesson) #battle:is([data-patrol=duel],[data-patrol=coop]) #challenge:not(.usesPad) #answerGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.48em}
+ #app:not(.inLesson) #battle:is([data-patrol=duel],[data-patrol=coop]) #challenge:not(.usesPad) #answerGrid .lock>div{display:grid;grid-template-columns:1fr;gap:.35em}
+ #app:not(.inLesson) #battle:is([data-patrol=duel],[data-patrol=coop]) #challenge .lock button[data-answer]{grid-column:1;padding:.38em .26em;gap:.22em}
+ #app:not(.inLesson) #battle:is([data-patrol=duel],[data-patrol=coop]) #challenge .lock b{padding:.31em 0;white-space:normal}
+ #app:not(.inLesson) #battle:is([data-patrol=duel],[data-patrol=coop]) #challenge:not(.usesPad):not(.illustrated){top:43%;max-height:52vh}
+ #app #battle[data-chart=damage] #formationStrip:before{display:none}
+ #app[data-squad=team] #skipCut{top:auto;bottom:14%}
+ #app[data-squad=team] .crateFlash{left:50%;bottom:24%}
+}
+@media(max-height:479px){
+ #app:is([data-squad=team],[data-squad=pair]) #tools #audio{position:relative;top:0}
+ #app #battle .side,#app #battle .side.s1,#app #battle #matchTop,#app.inLesson #battle #onDeck{top:4px;padding-block:3px;line-height:1.1;font-size:11px}
+ #app #battle #matchTop:after,#app #battle[data-chart=damage] #formationStrip:before{display:none}
+ #app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge:not(.usesPad):not(.illustrated) {transform:translateX(-50%);top:61px;max-height:calc(100vh - 135px);padding:.29em .38em}
+ #app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge :is(#task,#roundLabel){padding:.09em .41em}
+ #app:not(.inLesson) #battle[data-patrol]:not([data-patrol='']) #challenge .lock button[data-answer]{padding-block:.16em;min-height:35px;font-size:15px}
+ #app:not(.inLesson) #battle:is([data-patrol=duel],[data-patrol=coop]) #challenge:not(.usesPad) #answerGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.56em}
+ #app:not(.inLesson) #battle:is([data-patrol=duel],[data-patrol=coop]) #challenge .lock>div{gap:.32em;margin-top:.18em}
+ #app:not(.inLesson) #battle[data-chart] #challenge .lock {width:100%;max-width:none}
+ #app #battle[data-chart] #challenge:not(.usesPad) .lock>div:has(button:nth-child(3)){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.27em}
+ #app #battle[data-chart] #challenge .lock>div button[data-answer]{padding-inline:.22em}
+ #app #battle[data-chart] #challenge .lock>div button[data-answer]:nth-child(3):last-child {grid-column:auto}
+ #app[data-squad=team] .crateFlash{left:28%;bottom:18%}
+ #app[data-squad=team] #skipCut{top:auto;bottom:16%}
+}
+@media(min-aspect-ratio:6/5) and (max-height:440px){
+ #app #home #actionRow button {height:clamp(23px,7.3vh,31px);min-width:31px;padding-inline:.4em}
+ #app #home #actionRow {font-size:min(1.64vw,2.81vh);width:min(41vw,67vh)}
+}
+
+#hudCache{position:absolute;pointer-events:none;contain:strict;left:2%;top:2%;width:280px;height:132px;will-change:opacity;opacity:0.0001;z-index:-1}
+#hudCache i{display:block;position:absolute;left:12px;top:12px;width:95px;height:95px;background:radial-gradient(circle,#264977 30%,#081731 65%,transparent 67%),conic-gradient(#ffddaa 58%,#435677 0);border-radius:50%;outline:1px dashed #a8ddff7a;outline-offset:5px;box-shadow:0 0 24px #7addff3d,inset 0 0 20px #78eaff40}
+#hudCache span{position:absolute;top:10px;left:120px;width:140px;filter:drop-shadow(0 2px 3px #01122855)}
+#hudCache b{display:block;width:100%;height:10px;transform:skewX(-24deg);background:linear-gradient(90deg,#34bad2,#6effd1);mask-image:repeating-linear-gradient(90deg,#000 0 calc(10% - 2px),transparent calc(10% - 2px) 10%)}
+#hudCache em{display:block;width:50px;height:50px;clip-path:polygon(10% 0,100% 0,90% 92%,65% 100%,0 100%);box-shadow:inset 0 -3px #ffc45a;background:50% 10%/cover}
+
+/* On a tall board, keep a section of active sky between the quiz and the
+   formation. Long answers and pictures retain the full scrollable panel. */
+@media (max-width:839px) and (min-height:480px), (max-aspect-ratio:1239/1000) and (min-height:480px) {
+ #app #battle[data-chart=damage][data-patrol=raid] #challenge:not([hidden]):not(.usesPad):not(.illustrated) {
+   top:max(13%,93px);transform:translateX(-50%);max-height:37vh;width:94vw;animation:none
+ }
+ #app #battle[data-chart=damage][data-patrol=raid] #challenge:not(.usesPad) .lock>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4em}
+ #app #battle[data-chart=damage][data-patrol=raid] #challenge:not(.usesPad) .lock button[data-answer] {min-height:clamp(38px,6.5vh,64px);padding:.35em .47em}
+ #app #battle[data-chart=damage][data-patrol=raid] #strikeCall{left:77%;bottom:23%;font-size:clamp(13px,2.44vmin,22px);padding-inline:1.1em}
+}
+@media (max-width:650px) and (min-height:480px) {
+ #app #battle[data-chart=damage][data-patrol=raid] #challenge:not([hidden]):not(.usesPad):not(.illustrated) {top:max(14%,95px);padding:.42em .58em;max-height:max(36vh,208px)}
+ #app #battle[data-chart=damage][data-patrol=raid] #challenge .lock button[data-answer]{font-size:clamp(14px,4.1vw,19px)}
+ #app #battle[data-chart=damage][data-patrol=raid] #challenge #task {font-size:clamp(17px,4.5vw,22px);padding:.31em .14em}
+ #app #battle[data-chart=damage][data-patrol=raid] #challenge .lock b {font-size:14px;padding:.22em 0}
+}

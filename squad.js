@@ -1,3 +1,5 @@
+import { advancePatrol, launchStrike } from './patrol.js';
+import { makeQuestion, canonical, selectedValue } from './questions.js';
 import { timingFor } from './timing.js';
 // Shared-screen sorties. Both pilots lock answers before either side sees the result.
 import { seedRandom, scoreAnswer, skipReasons } from './lesson.js';
@@ -33,10 +35,7 @@ export function teamNames(text) {
   ).slice(0, 12);
 }
 export function choices(q, original = false, random = Math.random) {
-  const bad = shuffle([...new Set(q.row.slice(2, 5).filter((v) => v && v !== q.row[1]))], random);
-  if (!bad.length) throw Error('题目缺少干扰项');
-  const list = shuffle([q.row[1], ...bad.slice(0, original ? 3 : 1)], random);
-  return { q, list, right: list.indexOf(q.row[1]) };
+  return makeQuestion(q,original,random);
 }
 const member = (name, x, i) => ({
   name,
@@ -50,6 +49,8 @@ const member = (name, x, i) => ({
   streak: 0,
   kills: 0,
   tilt: 0,
+  dive: 0,
+  roll: 0,
   fire: 0.1,
   safe: 0,
   boost: 0,
@@ -64,6 +65,7 @@ const member = (name, x, i) => ({
 export class Squad {
   constructor({
     mode,
+    auto = false,
     bank,
     names,
     groups = null,
@@ -79,6 +81,10 @@ export class Squad {
   }) {
     if (!bank?.length) throw Error('此模式需要题库');
     this.mode = mode;
+    this.auto = auto === true;
+    this.sceneTime = 0;
+    this.attack = null;
+    this.rescue = null;
     this.signal = signal;
     this.groups = groups;
     this.original = original;
@@ -105,7 +111,8 @@ export class Squad {
     this.pilot = pilot;
     this.partner = partner === pilot ? (pilot + 1) % 3 : partner;
     for (const p of this.members) {
-      p.hero = p.side ? this.partner : this.pilot;
+      p.defaultHero = p.hero = this.team ? this.pilot : p.side ? this.partner : this.pilot;
+      p.baseRank=p.flightRank=1;
       p.split = 0;
     }
     this.zone = zone;
@@ -148,8 +155,8 @@ export class Squad {
     this.boss = null;
     if (this.shared) {
       const armor = ({ gentle: 72, standard: 95, expert: 116 })[this.lesson?.level] || 95;
-      const max = mode === 'raid' ? Math.round(this.total * armor) : Math.round(this.total * 235);
-      this.boss = { x: 0, z: 0.66, hp: max, max, flash: 0, phase: 0, kind: 'boss', id: -1, attacks: 0 };
+      const max = mode === 'raid' ? Math.round(this.total * armor) : Math.round(this.total * (this.auto ? 155 : 235));
+      this.boss = { x: 0, z: this.auto && this.pair ? .24 : .66, hp: max, max, flash: 0, phase: 0, kind: 'boss', id: -1, attacks: 0 };
     }
   }
   get waitingToAsk() {
@@ -206,7 +213,7 @@ export class Squad {
     this.noteTime = 1.45;
   }
   move(i, x) {
-    if (this.state !== 'run' || this.team) return;
+    if (this.auto || this.state !== 'run' || this.team) return;
     let p = this.members[i];
     if (p?.hp) p.goal = cap(x, i ? 0.14 : -0.91, i ? 0.91 : -0.14);
   }
@@ -239,6 +246,7 @@ export class Squad {
     }
     if (!b.hp) {
       this.signal('boom', b);
+      if(this.auto){b.downTurn=this.turn;b.downAt=this.sceneTime;}
       this.defeated = 1;
       this.defeatedAt = this.lessonTime;
       this.cash += 35;
@@ -246,7 +254,7 @@ export class Squad {
     }
   }
   cast(i) {
-    if (!this.pair || this.state !== 'run') return false;
+    if (this.auto || !this.pair || this.state !== 'run') return false;
     const p = this.members[i],
       other = this.members[1 - i];
     if (!p || p.energy < 100 || !p.hp) return false;
@@ -290,6 +298,9 @@ export class Squad {
     if (!this.deck.length) this.deck = shuffle(this.bank, this.random);
     if (this.deck.length > 1 && this.deck.at(-1) === this.last) this.deck.unshift(this.deck.pop());
     this.last = this.deck.pop();
+    this.attack = null;
+    this.rescue = null;
+    this.answerSync = false;
     this.q = choices(this.last, this.original, this.random);
     this.discussing = this.practice = this.awaiting = this.reissued = false;
     this.judgment = '';
@@ -311,7 +322,8 @@ export class Squad {
     const graded = !this.practice && ['right', 'wrong', 'timeout'].includes(status);
     this.judgment = status;
     this.records.push({ turn: this.turn, team: this.index, student: this.student,
-      topic: this.q.q.name, row: this.q.q.row, choices: this.q.list, choice: this.q.list[this.lead.answer] ?? null,
+      topic: this.q.q.name, row: this.q.q.row, choices: this.q.list, choice: selectedValue(this.q,this.lead.answer),
+      ...(this.q.typed ? {response:this.lead.answer} : {}),
       seconds: this.spent, limit: this.limit, status, points, reason: reason || (this.reissued ? '已重发' : ''),
       practice: this.practice, graded, at: this.lessonTime, hp: this.boss?.hp });
   }
@@ -368,20 +380,17 @@ export class Squad {
     else this.signal('reveal', [false]);
     return true;
   }
-  choose(i, side) {
-    if (
-      this.state !== 'question' || this.discussing ||
-      !Number.isInteger(side) ||
-      side < 0 ||
-      side >= this.q.list.length ||
-      (!this.pair && i !== 0)
-    )
-      return;
+  choose(i, value) {
+    if (this.state !== 'question' || this.discussing || this.awaiting ||
+      !Number.isInteger(i) || (!this.pair && i !== 0)) return false;
     const p = this.people[i];
-    if (!p || p.answer !== null || this.awaiting) return;
-    p.answer = side;
-    if (this.lesson && this.lecture) { this.awaiting = true; return; }
+    if (!p || p.answer !== null) return false;
+    const answer = canonical(this.q,value);
+    if (answer===null) return false;
+    p.answer=answer;
+    if (this.lesson && this.lecture) { this.awaiting = true; return true; }
     if (this.people.every((p) => p.answer !== null)) this.resolve();
+    return true;
   }
   resolve() {
     if (this.state !== 'question' || this.discussing) return;
@@ -407,7 +416,8 @@ export class Squad {
         p.correct++;
         this.correct++;
         this.cash += 4;
-        p.rank = formLevel(2 * p.correct + Math.floor(p.kills / 5));
+        p.flightRank=formLevel(2 * p.correct + Math.floor(p.kills / 5));
+        p.rank=Math.max(p.baseRank,p.flightRank);
         this.award(p, this.lesson ? scoreAnswer(this.lesson, this.spent, this.delay, p.streak)
           : 600 + (this.team ? 0 : Math.min(3, p.streak - 1) * 60));
         // Grounded pilots still answer and earn credit. A rescue is required for combat rewards.
@@ -422,7 +432,7 @@ export class Squad {
         this.errors.push({
           row: this.q.q.row,
           who: this.groups ? this.activeName : p.name,
-          choice: this.q.list[p.answer] ?? '未作答',
+          choice: selectedValue(this.q,p.answer) ?? '未作答',
         });
       }
       this.record(ok[i] ? 'right' : p.answer === null ? 'timeout' : 'wrong', p.score - before);
@@ -435,6 +445,16 @@ export class Squad {
       this.strike(live[1], 33);
       this.sync++;
     }
+    if(this.auto && this.mode==='coop'){
+      // A pilot still on the runway may answer for credit. Only a living ally
+      // can launch a rescue. A simultaneous miss cannot revive either pilot.
+      for(let i=0;i<2;i++)if(!ok[i] && live[i].hp)live[i].hp=Math.max(0,live[i].hp-34);
+      for(let i=0;i<2;i++)if(!live[i].hp && live[1-i].hp && ok[1-i]){
+        live[i].hp=45;
+        this.rescue=i;
+      }
+    }
+    launchStrike(this,ok);
     this.signal('reveal', ok);
   }
   conclude(aborted = false) {
@@ -465,7 +485,7 @@ export class Squad {
     if (
       this.turn >= this.total ||
       (this.mode === 'duel' && this.people.some((p) => !p.hp)) ||
-      (this.mode === 'coop' && !this.boss.hp)
+      (this.mode === 'coop' && (!this.boss.hp || this.auto && this.people.every(p=>!p.hp)))
     )
       return this.conclude();
     if (this.team) {
@@ -475,9 +495,10 @@ export class Squad {
       this.nextWave = this.t;
     }
     this.state = 'run';
+    if(this.team)this.attack=null;
     this.wait = this.timing.gap;
     this.practice = this.awaiting = this.discussing = false;
-    if (this.pair && this.mode === 'duel' && this.members[0].answer !== this.members[1].answer) {
+    if (!this.auto && this.pair && this.mode === 'duel' && this.members[0].answer !== this.members[1].answer) {
       const attacker = this.members.find((p) => p.answer === this.q.right);
       if (attacker) {
         this.rivalShot = { x: attacker.x, z: 0.02, side: attacker.side, life: 0.52 };
@@ -508,7 +529,8 @@ export class Squad {
     if (this.state !== 'run' && this.pulseFlash > 0) this.pulseFlash = Math.max(0, this.pulseFlash - dt);
     if (this.state === 'question') {
       if (this.awaiting) return;
-      const step = this.lesson && this.left - dt < 1e-9 ? this.left : Math.min(dt, this.left);
+      const step = (this.lesson || this.auto) && this.left - dt < 1e-9 ? this.left : Math.min(dt, this.left);
+      if(this.auto)advancePatrol(this,step);
       this.spent += step;
       if (!this.practice) this.lessonTime += step;
       this.left = Math.max(0, this.left - step);
@@ -520,6 +542,7 @@ export class Squad {
     }
     if (this.state === 'reveal') {
       if (this.lecture) return;
+      if(this.auto)advancePatrol(this,dt);
       this.wait -= dt;
       if (this.wait <= 0) this.next();
       return;
@@ -527,12 +550,17 @@ export class Squad {
     // Clamp the last flight substep to the exact configured time. Do not bill
     // a classroom for rounding at the frame boundary or a manual hold.
     if (this.wait <= 0) { this.question(); return; }
-    if (this.lesson && this.wait - dt < 1e-9) dt = this.wait;
+    if ((this.lesson || this.auto) && this.wait - dt < 1e-9) dt = this.wait;
     this.t += dt;
     this.lessonTime += dt;
+    this.wait -= dt;
+    if(this.auto){
+      advancePatrol(this,dt);
+      if(this.wait<=0 && !this.timing.manual)this.question();
+      return;
+    }
     this.time = this.t;
     this.road += dt * 0.38;
-    this.wait -= dt;
     this.pulseFlash = Math.max(0, this.pulseFlash - dt);
     const ps = this.people;
     if (this.rivalShot) {

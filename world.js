@@ -1,3 +1,5 @@
+import { patrolFrame } from './patrol.js';
+import { makeFittings } from './fleet-rig.js';
 import { writeTransform } from './rendering.js';
 import { emblem } from './campaign.js';
 import { comfort, flashGain } from './session.js';
@@ -6,6 +8,8 @@ import { flightMotion, impactPool, hitMarkerPool } from './motion.js';
 import { createValley } from './valley.js';
 import { interceptor, dreadnought, strikeDrone, evolveWings } from './interceptor.js';
 import { slots } from './flight.js';
+import { starEffects } from './star-fx.js';
+import { transitMesh, flagshipRig } from './sector-geometry.js';
 import * as T from 'three';
 const pi = Math.PI,
   sin = Math.sin,
@@ -222,6 +226,10 @@ function runway() {
       box(gray, 7.75 * s, 0.42, 0, 1.04, 0.9, 1.77);
       box(sun, 7.75 * s, 0.86, 0, 1.06, 0.1, 1.82, 1);
     }
+  });
+}
+function runwayArc() {
+  return object(({ face }) => {
     for (let s of [-1, 1])
       for (let j = 0; j < 17; j++) {
         let a = (pi * j) / 34,
@@ -274,7 +282,24 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     fpsFrames = 0,
     autoScale = 1,
     lastQuality = 0;
-  let paths = [];
+  const paths = [], transit = new Map(), carrierParts = new Map();
+  let archGroup, archIndex, bossRig;
+  function selectArches(region) {
+    const key = region?.index ?? -1;
+    if (key === archIndex) return;
+    if (archGroup) archGroup.visible = false;
+    archIndex = key;
+    if (!transit.has(key)) {
+      const array = group(run);
+      const arch = region ? transitMesh(region, object) : runwayArc();
+      array.add(arch);
+      for (let i = 1; i < 5; i++) array.add(arch.clone());
+      transit.set(key, array);
+    }
+    archGroup = transit.get(key);
+    archGroup.visible = true;
+  }
+  selectArches(null);
   for (let i = 0; i < 5; i++) {
     let s = segment.clone();
     run.add(s);
@@ -319,13 +344,27 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     }),
   );
   scene.add(snowfall);
-  const ships = schemes.map((a, i) => {
-    let o = interceptor(i);
+  const outfit=makeFittings(object);
+  function independentSkin(m){
+    return new T.ShaderMaterial({side:m.side,vertexShader:m.vertexShader,fragmentShader:m.fragmentShader,
+      uniforms:{markings:m.uniforms.markings,sun:m.uniforms.sun,dye:{value:new T.Color(0)}}});
+  }
+  function makeShip(a,i,master=null){
+    // Identical airframes may fly together. Keep geometry and markings shared,
+    // but give the second pilot independent paint, exhaust, wings and position.
+    const o=master?new T.Group():interceptor(i);
+    if(master){
+      o.skin=independentSkin(master.skin);
+      o.add(new T.Mesh(master.children[0].geometry,o.skin));
+      o.parts=master.parts.map(p=>new T.Mesh(p.geometry,o.skin));
+      o.add(...o.parts);
+    }
+    o.jetLights=[];o.stockJet=a[2];
     scene.add(o);
     let thrusters = group(o);
     for (let s of [-1, 1]) {
       const x = 0.704 * s;
-      glow(o, x, 0.04, 1.98, a[2], 1.36, 1.36, 0.74);
+      o.jetLights.push(glow(o, x, 0.04, 1.98, a[2], 1.36, 1.36, 0.74));
       glow(o, x, 0.04, 1.99, '#ffffff', 0.58, 0.55, 0.94);
       const plume = new T.Mesh(
         new T.PlaneGeometry(0.74, 6.2),
@@ -353,9 +392,11 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
         glow(thrusters, x, 0.043, 2.14 + 0.38 * j, a[2], 1.14 - 0.14 * j, 1.07 - 0.12 * j, 0.27);
     }
     o.exhaust = thrusters;
-    evolveWings(o, i);
+    if(!master)evolveWings(o, i);
     return o;
-  });
+  }
+  const ships=schemes.map((a,i)=>makeShip(a,i)),twins=[];
+  const neutral=independentSkin(ships[0].skin);
   const motion = flightMotion(scene, canvas, ships, glow);
   const clonePool = (proto, n) =>
     Array.from({ length: n }, () => {
@@ -364,11 +405,11 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       o.visible = false;
       return o;
     });
-  const foe = strikeDrone(0, ships[0].skin),
-    escort = strikeDrone(3, ships[0].skin);
+  const foe = strikeDrone(0, neutral),
+    escort = strikeDrone(3, neutral);
   glow(foe, 0, 0.16, 0.55, '#ff3333', 1.15);
   glow(escort, 0, 0.13, 0.5, cyan, 0.86);
-  const mobs = [foe, strikeDrone(1, ships[0].skin), strikeDrone(2, ships[0].skin)].map((obj, i) =>
+  const mobs = [foe, strikeDrone(1, neutral), strikeDrone(2, neutral)].map((obj, i) =>
       clonePool(obj, i ? 18 : 44),
     ),
     wings = clonePool(escort, 12);
@@ -416,12 +457,18 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
   shadows.frustumCulled = false;
   const shots = new T.InstancedMesh(new T.SphereGeometry(0.58, 8, 5), new T.MeshBasicMaterial(), 700),
     bits = new T.InstancedMesh(new T.IcosahedronGeometry(0.92, 0), new T.MeshBasicMaterial(), 520);
-  scene.add(shots, bits);
+  const ribbons = new T.InstancedMesh(shots.geometry, shots.material, 1024),
+    meteors = new T.InstancedMesh(bits.geometry, bits.material, 24);
+  scene.add(shots, bits, ribbons, meteors);
+  for (const mesh of [ribbons, meteors]) {
+    mesh.frustumCulled = false;
+    mesh.setColorAt(0, color(white));
+  }
   // Prime the coloured instance variant even when the first frame has no particles.
   shots.setColorAt(0, color(white));
   bits.setColorAt(0, color(white));
   bits.frustumCulled = shots.frustumCulled = false;
-  for (const mesh of [shadows, shots, bits]) {
+  for (const mesh of [shadows, shots, bits, ribbons, meteors]) {
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     if (mesh.instanceColor) {
       mesh.instanceColor.setUsage(T.DynamicDrawUsage);
@@ -448,11 +495,29 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
   );
   scene.add(zone);
   const flash = glow(scene, 0, 1.2, 0, cyan, 5);
-  const risks = [
-    [warning, zone],
-    [warning.clone(), zone.clone()],
-  ];
-  scene.add(...risks[1]);
+  const risks = [[warning, zone]];
+  for (let i = 1; i < 5; i++) {
+    const copy = zone.clone();
+    copy.material = zone.material.clone();
+    const risk = [warning.clone(), copy];
+    risks.push(risk);
+    scene.add(...risk);
+  }
+  const gates = ['#67f4ff','#ffcc6b','#bb9aff','#7bffc4'].map(tint=>{
+    const hoop=object(({box,plate})=>{
+      for(const d of [-1,1]){
+        box('#103454',d*.95,1.12,0,.071,2.26,.11);
+        box(tint,d*.926,1.14,.074,.033,2.21,.058,1);
+        box('#e1fdff',d*.898,1.98,.079,.021,.42,.062,1);
+        box(tint,d*.79,.11,.02,.31,.19,.17,1);
+        plate('#395579',[[d*.96,2.25,-.1],[d*.62,2.25,-.08],[d*.44,2.25,.1],[d*.96,2.25,.13]],.21);
+        box(tint,d*.75,2.26,.11,.38,.08,.08,1);
+      }
+      box(tint,0,.09,.03,1.87,.05,.07,1);
+      box(tint,0,2.28,0,1.89,.05,.07,1);
+    });
+    scene.add(hoop);return hoop;
+  });
   const fences = [-1, 1].map((s) => {
     let a = object(({ box }) => {
       for (let k of [-1, 1]) {
@@ -464,7 +529,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     scene.add(a);
     return a;
   });
-  let W,
+  let fieldOffset, W,
     H,
     ratio,
     port,
@@ -482,6 +547,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     ratio = W / H;
     port = ratio <= 1;
     width = clamp(ratio * 3.32, 1.03, 4);
+    fieldOffset=undefined;
     camera.aspect = ratio;
     camera.fov = port ? 59 : 49;
     camera.updateProjectionMatrix();
@@ -546,6 +612,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
   const impacts = impactPool(scene, glow);
   const markers = hitMarkerPool(scene);
   const circuits = [], particles = [], sparks = [], formation = [], counts = [0, 0, 0], empty = [];
+  const dustTint = dust.material.color.clone();
   let shake = 0, lastArea, lastHome, flashColor, ns = 0;
   function at(mesh, i, x, y, z, sx, sy, sz, shade, rot = 0) {
     writeTransform(mesh.instanceMatrix.array, i, x, y, z, sx, sy, sz, rot);
@@ -554,6 +621,20 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       mesh.setColorAt(i, color(shade));
       mesh.changedColors = i + 1;
     }
+  }
+  let ribbonCount = 0, meteorCount = 0;
+  function trailSegment(x0, z0, x1, z1, thickness, tint, altitude) {
+    if (ribbonCount >= ribbons.instanceMatrix.count) return;
+    const dx = (x1 - x0) * width, dz = (z0 - z1) * 18.5;
+    at(ribbons, ribbonCount++, (x0 + x1) * width * .5, altitude, depth((z0 + z1) * .5),
+      thickness, thickness, Math.hypot(dx, dz) + thickness * .57, tint, Math.atan2(dx, dz));
+  }
+  function rock(x, z, radius, travel) {
+    if (meteorCount + 3 > meteors.instanceMatrix.count) return;
+    const r = radius * (0.82 + 0.37 * travel), sx = x * width, sy = 1.12 + (1 - travel) * 2, sz = depth(z);
+    at(meteors, meteorCount++, sx, sy, sz, r, r * .91, r * 1.19, '#ff7134', travel * 6);
+    at(meteors, meteorCount++, sx + r * .13, sy + r * .19, sz, r, r, r, '#733f41', travel * 7);
+    at(meteors, meteorCount++, sx - r * .42, sy - r * .19, sz, r * .78, r * .71, r, '#30192a', travel * 5);
   }
   function shadow(x, z, size) {
     if (ns < shadows.instanceMatrix.count) at(shadows, ns++, x, 0.045, z, size, 1, size);
@@ -643,7 +724,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
             : type === 'spark'
               ? e.crit
                 ? '#ff69d4'
-                : '#ffe362'
+                : e.tint || '#ffe362'
               : i % 2 === 0
                 ? '#ff9d3b'
                 : '#ff6726';
@@ -708,17 +789,19 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     const home = !state,
       area = state?.zone ?? zoneIndex,
       stellar = area === 2;
-    const pace = state?.state === 'question' || state?.state === 'reveal' ? 0 : state?.state === 'clear' ? dt * 0.31 : dt;
+    const pace = !state?.auto && (state?.state === 'question' || state?.state === 'reveal') ? 0 : state?.state === 'clear' ? dt * 0.31 : dt;
     t += dt;
     scroll += pace * (home ? 2.8 : state?.over ? 14 : 9.4);
     dust.visible = stellar;
     valley(pace, home, area, scroll, width / 4, quality === 'medium' || autoScale < 0.55);
-    if (area !== lastArea) {
+    const region = state?.region, environment = region || area;
+    if (environment !== lastArea) {
       scene.fog.density = stellar ? 0.018 : 0.024;
-      scene.fog.color.set(stellar ? '#7277be' : area === 1 ? '#ffb680' : '#b4e5ff');
-      lastArea = area;
+      scene.fog.color.set(region?.horizon || (stellar ? '#7277be' : area === 1 ? '#ffb680' : '#b4e5ff'));
+      dust.material.color.set(region?.tone || dustTint);
+      lastArea = environment;
     }
-    snowfall.visible = !!state && (!!state.freeze || state.mission === 2 || state.mission === 3);
+    snowfall.visible = !!state && (!!state.freeze || region?.index === 2 || state.mission === 2 || state.mission === 3);
     if (snowfall.visible) {
       snowfall.position.y = 1 - ((scroll * 0.12) % 4);
       snowfall.position.x = sin(t) * 0.42;
@@ -733,10 +816,16 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     }
     const partner = state?.second;
     const wingIndex = state?.partner ?? (pilot + 1) % 3;
-    for (let i = 0; i < ships.length; i++) ships[i].visible = i === pilot || (!!partner && i === wingIndex);
+    const same=partner && wingIndex===pilot;
+    const mate=same?(twins[pilot]??=makeShip(schemes[pilot],pilot,ship)):ships[wingIndex];
+    for (let i=0;i<ships.length;i++){
+      ships[i].visible=i===pilot || (!!partner && i===wingIndex);
+      if(twins[i])twins[i].visible=!!same && i===pilot;
+    }
+    outfit(ship,home ? canvas.previewGear : state.lead?.kit || state.classKit,t);
     assemble(ship, state?.level || Number(canvas.dataset.preview) || 1, t);
     if (partner) {
-      const mate = ships[wingIndex];
+      outfit(mate,partner.kit,t);
       assemble(mate, partner.rank, t);
       mate.position.set(partner.x * width, partner.hp ? 1.1 + sin(t * 4) * 0.05 : 0.25, 2.8);
       mate.rotation.set(-0.045, partner.tilt * -0.14, -partner.tilt * 0.55, 'YXZ');
@@ -745,9 +834,16 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     }
     ship.exhaust.visible = !state?.pair || !!state.lead.hp;
     run.visible = !home && stellar;
+    if (run.visible) selectArches(region);
     orbit(t, scroll, width / 4);
     let pitch = home ? 0.26 : port ? 0.32 : 0.338;
     const bank = state && !partner && !state.team && !comfort.levelHorizon ? state.tilt : 0;
+    const view=patrolFrame(state,W,H);
+    if(fieldOffset!==view){
+      if(view)camera.setViewOffset(W,H,-view.x*W,-view.y*H,W,H);
+      else if(camera.view?.enabled)camera.clearViewOffset();
+      fieldOffset=view;
+    }
     camera.rotation.set(-pitch, 0, bank * 0.038, 'YXZ');
     camera.position.set(0, home ? 6.5 : port ? 6.8 : 6, 10.5);
     // A frozen simulation must never keep sampling random camera offsets, or
@@ -787,7 +883,11 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
             factor *
             Math.min(port ? 1.06 : 1.42, 2 * d * tan * ratio * (port ? 0.129 : 0.071)),
         );
-        V.set((port ? 0 : 0.3) * ratio * d * tan, (port ? 0.414 : 0.073) * d * tan, -d);
+        if(canvas.dataset.refit){
+          const narrow=W<810 || ratio<1.16;
+          V.set((narrow?-.07:.294)*ratio*d*tan,(narrow?.438:.075)*d*tan,-d);
+          if(narrow)ship.scale.multiplyScalar(Math.min(.844,.52/ratio));
+        }else V.set((port ? 0 : 0.3) * ratio * d * tan, (port ? 0.414 : 0.073) * d * tan, -d);
         V.applyMatrix4(camera.matrixWorld);
         ship.position.copy(V);
       }
@@ -796,6 +896,27 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       ship.rotation.set(-0.103, state.tilt * -0.14, -state.tilt * 0.59, 'YXZ');
       ship.scale.setScalar((partner ? (state.lead.hp ? 0.364 : 0.205) : 0.482) * unit);
       if (partner && !state.lead.hp) ship.position.y = 0.25;
+    }
+    if(state?.auto){
+      for(let i=0;i<state.people.length;i++){
+        const p=state.people[i], model=i?mate:ship;
+        // Leave a margin for the side pods of a full loadout on square boards.
+        const extended=p.rank>=5 || p.kit?.[4];
+        if(extended){
+          const fit=state.pair ? Math.min(state.mode==='coop'?.91:1,.78*ratio/unit) :
+            state.mode==='raid' && view ? Math.min(.84,.55*ratio) : .8;
+          model.scale.multiplyScalar(fit);
+        }
+        if(!motionPreference.matches && p.dive && p.hp){
+          model.rotation.z+=p.roll;
+          model.position.z-=1.5*p.dive;
+          model.rotation.x+=.18*p.dive;
+          // Keep the full span in frame at the two vertical banks of a roll.
+          // The fuselage and every attachment retain the same proportions.
+          const bank=extended ? Math.abs(sin(p.roll)) : 0;
+          model.scale.multiplyScalar(1+.26*p.dive-bank*(state.pair?.26:.45));
+        }
+      }
     }
     const part = Number(canvas.dataset.part);
     const workshop = home && Number.isInteger(part) && W >= 960 && ratio > 1.2;
@@ -817,13 +938,15 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       camera,
       width,
       unit,
-      ship2: ships[wingIndex],
+      ship2: mate,
     });
     ship.exhaust.scale.z = 0.94 + sin(t * 41) * 0.04;
     ship.exhaust.position.z = (1 - ship.exhaust.scale.z) * 1.77;
     for (let i = 0; i < 5; i++) {
       paths[i].position.z = (scroll % 24) - 2 - i * 24;
       paths[i].scale.x = width / 4;
+      archGroup.children[i].position.z = paths[i].position.z;
+      archGroup.children[i].scale.x = width / 4;
     }
     dust.position.z = (scroll * 0.85) % 23;
     dust.rotation.z = sin(t * 0.25) * 0.038;
@@ -843,6 +966,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       o.scale.setScalar(unit * (k === 1 ? 1.49 : k === 2 ? 0.85 : 0.99) * (e.flash ? 1.16 : 1));
       shadow(o.position.x, z, 1.42 * unit);
       if (e.fragment) o.scale.multiplyScalar(0.68);
+      if (e.captain) o.scale.multiplyScalar(1.3);
       if (e.role && (e.role !== 'guard' || e.armor>0)) badge(e.role,specialCount++,o,unit,e.armor>0);
     }
     for (let k = specialCount; k < specialMarks.length; k++) specialMarks[k].visible = false;
@@ -860,14 +984,27 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       shadow(x, z, 0.78 * unit);
     }
     const b = state?.boss;
+    if (bossRig) bossRig.visible = false;
+    if (region && state.sortie.flagship && b?.hp) {
+      if (!carrierParts.has(region.index)) {
+        const rig = flagshipRig(region, object);
+        bosses[area].add(rig);
+        carrierParts.set(region.index, rig);
+      }
+      bossRig = carrierParts.get(region.index);
+      bossRig.visible = true;
+      bossRig.rotation.x = -.046 + .21*b.phase + .035*sin(t*2.27);
+      bossRig.scale.x = .98 + .068*b.phase;
+    }
     for (let i = 0; i < bosses.length; i++) {
       const boss = bosses[i];
       boss.visible = !!b && b.hp > 0 && i === area;
       if (!boss.visible) continue;
       const x = b.x * width,
         z = depth(b.z);
-      boss.position.set(x, 1.78 + sin(t * 2) * 0.19, z);
-      boss.scale.setScalar(unit * 1.11);
+      const closeTarget=state.auto && b.z<.3;
+      boss.position.set(x, closeTarget ? 1.33 + sin(t*2)*.10 : 1.78 + sin(t * 2) * 0.19, z);
+      boss.scale.setScalar(unit * (b.frigate ? .724 : closeTarget ? .77 : 1.11) * (1 + (b.transition || 0) * .124));
       for (let j = 0; j < boss.plating.length; j++) {
         const p = boss.plating[j];
         p.visible = j >= (b.phase || 0);
@@ -875,19 +1012,19 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       }
       boss.rotation.z = sin(t * 1.6) * 0.1;
       boss.ring.rotation.z = t * (0.45 + (b.phase || 0) * 0.67);
-      boss.rotation.y = sin(t * 1.8) * 0.12;
+      boss.rotation.y = sin(t * 1.8) * 0.12 + (b.transition ? sin(b.transition / .59 * pi) * .36 : 0);
       const on = Math.abs(state.x - b.x) < 0.23;
       if (boss.coreLocked !== on) {
         boss.core.material.color.set(on ? '#ffed59' : '#ff3348');
         boss.core.scale.setScalar(on ? 3.3 : 2.05);
         boss.coreLocked = on;
       }
-      shadow(x, z, 4.1 * unit);
+      shadow(x, z, (b.frigate ? 2.64 : 4.1) * unit);
     }
     lock.visible = !!state?.boss && !state.shared && state.boss.hp > 0 && Math.abs(state.boss.x - state.x) < 0.23;
     if (lock.visible) {
       lock.position.copy(bosses[area].position);
-      lock.position.z += 2.1 * unit;
+      lock.position.z += (b.frigate ? 1.37 : 2.1) * unit;
       lock.position.y += 0.12;
       lock.scale.setScalar(unit * (0.98 + 0.08 * sin(t * 10)));
     }
@@ -901,7 +1038,15 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
         o.scale.setScalar(0.87 + 0.17 * unit);
       }
     }
-    const gate = state?.gate;
+    const lane=state?.challenge?.kind==='lane'?state.challenge:null;
+    const countLanes=lane?.card.list.length || 0;
+    for(let i=0;i<gates.length;i++){
+      const hoop=gates[i];hoop.visible=i<countLanes;
+      if(!hoop.visible)continue;
+      hoop.position.set(((i+.5)*2/countLanes-1)*width,.02,depth(lane.z));
+      hoop.scale.set(width/countLanes,unit*(lane.selected===i?1.15:1),1);
+    }
+    const gate = state?.gate?.detail ? null : state?.gate;
     for (let i = 0; i < fences.length; i++) {
       const o = fences[i];
       o.visible = !!gate;
@@ -925,7 +1070,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     }
     mateShield.visible = mateRim.visible = !!partner?.hp && partner.safe > 0.75;
     if (mateShield.visible) {
-      mateShield.position.copy(ships[wingIndex].position);
+      mateShield.position.copy(mate.position);
       mateShield.scale.set(1.37 * unit, 0.76 * unit, 1.37 * unit);
       mateRim.position.copy(mateShield.position);
       mateRim.rotation.x = -1.26;
@@ -968,7 +1113,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       const x = p.x * width,
         z = depth(p.z),
         a = -Math.atan2(p.dx * width, 18.5),
-        r = (p.type === 1 ? 0.076 : p.type === 2 ? 0.196 : 0.118) * unit;
+        r = (p.type === 1 ? 0.076 : p.type === 2 ? 0.196 : p.hero === 0 ? 0.185 : p.hero === 1 ? 0.086 : 0.118) * unit;
       at(
         shots,
         count++,
@@ -977,8 +1122,8 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
         z,
         r,
         r,
-        0.98,
-        p.crit ? '#ff2fa4' : p.type === 2 ? '#ff7416' : p.type === 1 ? '#48ffff' : '#ffad0d',
+        p.hero === 1 ? 1.45 : p.hero === 2 ? .76 : 0.98,
+        p.crit ? '#ff2fa4' : p.type === 2 ? '#ff7416' : p.tint || (p.type === 1 ? '#48ffff' : '#ffad0d'),
         a,
       );
       at(shots, count++, x, 1.15, z - 0.07, r * 0.55, r * 1.12, 0.58, white, a);
@@ -1042,6 +1187,10 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       at(bits, n++, p.x * width, p.y, p.z, size, size, size * 1.8, p.color, p.life * 9);
     }
     particles.length = n;
+    ribbonCount = meteorCount = 0;
+    starEffects(state, trailSegment, rock);
+    commitInstances(ribbons, ribbonCount);
+    commitInstances(meteors, meteorCount);
     commitInstances(shots, count);
     commitInstances(bits, n);
     commitInstances(shadows, ns);

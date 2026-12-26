@@ -1,3 +1,4 @@
+import { canonical } from './questions.js';
 // A checkpoint is a deliberate file download. No storage access, no DOM, no rendering state.
 // Rebuild scores, teams, boss damage and the random deck from actions, never from file totals.
 import { Squad } from './squad.js';
@@ -21,14 +22,14 @@ export function checkpoint(s, profile, named = false) {
     sizes:s.groups?.map(g=>g.length) ?? null,
     state:s.state, turn:s.turn, current, lecture:s.lecture, concealed:s.concealed,
     manual:s.timing.manual, discussing:s.discussing,
-    clock:s.lessonTime, pilot:s.pilot, kills:s.members.map(v=>v.kills), ranks:s.members.map(v=>v.rank),
+    clock:s.lessonTime, auto:!!s.auto, pilot:s.pilot, kills:s.members.map(v=>v.kills), ranks:s.members.map(v=>v.rank),
     actions:s.records.map(r=>({turn:r.turn,practice:r.practice,result:r.status,seconds:r.seconds,
-      limit:r.limit,at:r.at,reason:r.reason,option:r.choice==null?null:r.choices.indexOf(r.choice)})),
+      limit:r.limit,at:r.at,reason:r.reason,option:r.choice==null?null:r.response??r.choices.indexOf(r.choice)})),
   };
   return JSON.stringify(data);
 }
 function choice(s, option) {
-  check(option === null || whole(option,s.q.list.length-1));
+  check(option === null || canonical(s.q,option)===option);
   return option;
 }
 function enter(s, practice) {
@@ -74,7 +75,8 @@ export function resumeCheckpoint(data, banks, collect) {
   } else check(profile.groups===null);
   if (!data.named) plan.concealed=true;
   const bank=collect(profile);
-  const s=new Squad({...plan,names:profile.names,groups:profile.groups,lesson:plan,bank,pilot:data.pilot});
+  check(data.auto === undefined || typeof data.auto==='boolean');
+  const s=new Squad({...plan,auto:data.auto===true,names:profile.names,groups:profile.groups,lesson:plan,bank,pilot:data.pilot});
   s.lecture=true;
   for (const a of data.actions)apply(s,a);
   const c=data.current;

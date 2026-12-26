@@ -48,6 +48,10 @@ def dual_input(pw,w,h,gpu=False):
         touch('Start',list(map(center,p.locator('[data-cast]').all())));touch('End',[])
         p.wait_for_function("()=>document.querySelector('#midNote').textContent.includes('双星共鸣')")
         assert not p.locator('button.ready').count()
+        assert p.evaluate('''()=>[...document.querySelectorAll('[data-cast]')].every(b=>{
+          const r=b.getBoundingClientRect(), s=document.querySelector('#skipCut').getBoundingClientRect();
+          return !s.width || s.left>=r.right || s.right<=r.left || s.top>=r.bottom || s.bottom<=r.top;
+        })'''),'skip animation must not intercept either player'
         print('co-op sync verified',w,h,gpu,flush=True)
         assert not errors,errors
     except Exception:

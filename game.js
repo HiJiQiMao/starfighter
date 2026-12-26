@@ -1,20 +1,33 @@
-import { timingFor, timingSummary, answerLimit } from './timing.js';
+import {policyFor,part,bound,seatMap,loadout} from './fleet.js';
+import {mountFormation,nextChallenger,projectedResult,sideName} from './formation.js';
+import {frameRaid} from './patrol.js';
+import {sortieCrew} from './fleet-session.js';
+import {openHangar,openFieldKit} from './fleet-hangar.js';
+import {chooseStudent,rankings,rewardEditor,aircraftBadge,paintBadges} from './fleet-controls.js';
+import { createTacticalHud } from './tactical-hud.js';
+import { createAnswerPad, setFigure } from './answer-pad.js';
+import { answerText, studentText, questionTable } from './questions.js';
+import { readVoyage, finishVoyage, patterns, doctrine } from './sectors.js';
+import { StarFlight } from './star-flight.js';
+import { showStarMap } from './star-map.js';
+import { timingFor, timingSummary, answerLimit, timingDefaults } from './timing.js';
 import { restoreTimings, timingPanel } from './settings.js';
 import { FlightTrace } from './replay.js';
 import { tours, branches, missions, codes, migrateLog, ranks, contractText, settle, nextObjective } from './campaign.js';
 import { createBankDesk } from './library.js';
 import { createClassroom } from './classroom.js';
-import { blueprints, rate } from './lesson.js';
+import { blueprints, rate, newSeed, maxRounds } from './lesson.js';
 import { comfort, preferences, restoreOptions, flashGain, transition, commonSignal } from './session.js';
 import { motor, backgroundMusic, createMixer, prepareMusic, createSfx } from './sound.js';
 let turbine, musicTrack, mixer, sfx, previewTimer, orbStreak = 0, lastOrbAt = 0;
 import { airframes, flag } from './interceptor.js';
 import { Squad, modes, teamNames } from './squad.js';
 import { forms, combos, stages, difficulties } from './flight.js';
-import { normalizeRows, splitRoster, spreadsheet, worksheet, downloadCsv, sample } from './bank.js';
+import { normalizeRows, splitRoster, spreadsheet, worksheet, questionSheet, downloadCsv, sample } from './bank.js';
 import { FrameWindow } from './rendering.js';
 import { createWorld } from './world.js';
 import pilots from './art/pilots.json';
+import exercises from './art/seven.json';
 import banks from './art/questions.json';
 const $ = (id) => document.getElementById(id),
   all = (s) => [...document.querySelectorAll(s)],
@@ -38,6 +51,10 @@ const names = ['焰尾 · 逐日', '折光 · 幻羽', '霜脊 · 凛冬'],
   powers = ['烈焰清场', '分裂射击', '冻结敌群'];
 const subjects = ['全科挑战', ...banks.map((b) => b[0].split(' ')[0])];
 let difficulty = clamp(read('difficulty', 1) | 0, 0, 2),
+  patrolChoice = false, quickHall = false, quickExplain = false, quickOriginal = true, quickPace = true,
+  formationHud = null, chosenClass = null,
+  rewardPolicy=policyFor(read('rewards.v1')),
+  refit=null,crateTimer=null,voyageRef=null,hallUid=null,pairRefs=[null,null],
   originalOptions = read('originalOptions', false) === true,
   lectureMode = read('lectureMode', false) === true,
   artAnimation = null,
@@ -46,6 +63,9 @@ let difficulty = clamp(read('difficulty', 1) | 0, 0, 2),
   retrySource = null,
   timings = restoreTimings(read('timings', null), read('delay')),
   stars = Array.from({ length: 6 }, (_, i) => clamp(read('stars', [])[i] | 0, 0, 3)),
+  voyage = readVoyage(read('voyage.v1',null),stars),
+  voyageId = voyage.unlocked,
+  voyageQuiz = read('voyageQuiz',true) !== false,
   runMode = 'normal',
   mission = 0,
   currentSquad = null,
@@ -71,7 +91,7 @@ if (!ranks(logbook)[logbook.title][2]) logbook.title = 0;
 Object.assign(comfort,restoreOptions(read('comfort', {})));
 $('app').classList.toggle('highContrast', comfort.contrast);
 function changePhase(next) { phase = transition(phase, next); }
-const explaining = s => s?.lesson ? s.lecture : lectureMode;
+const explaining = s => s?.lesson ? s.lecture : s?.explain ?? lectureMode;
 const bestKey = () => (difficulty === 1 ? '' : 'd' + difficulty + ':') + bestMode() + (runMode === 'expedition' && tour ? `:t${tour}:b${branch}` : '');
 const bestMode = () =>
   retryRows
@@ -79,7 +99,7 @@ const bestMode = () =>
     : custom && quiz && runMode === 'normal'
       ? 'custom'
       : runMode !== 'normal'
-        ? runMode + (runMode === 'expedition' ? mission : '')
+        ? runMode + (runMode === 'expedition' ? mission : runMode === 'voyage' ? `:${voyageId}:${voyageQuiz?'quiz':'rush'}` : '')
         : quiz
           ? 'quiz' + subject
           : 'rush';
@@ -156,7 +176,7 @@ const book = {
   best: profile.best && !Array.isArray(profile.best) && typeof profile.best === 'object' ? profile.best : {},
 };
 const bankName = () => (retryRows ? '错题练习' : custom ? '我的题库' : subjects[subject]);
-const modeName = () => (runMode === 'normal' ? (retryRows || quiz ? bankName() : '无尽飞行') : modes[runMode][0]);
+const modeName = () => runMode === 'voyage' ? `星域远征 · ${voyageQuiz ? '答题空战' : '纯空战'}` : (runMode === 'normal' ? (retryRows || quiz ? bankName() : '无尽飞行') : modes[runMode][0]);
 let canSave = true;
 function store() {
   try {
@@ -169,6 +189,13 @@ function store() {
 function paint(area, home) {
   const app = $('app');
   app.dataset.area = area;
+  if (!home && game?.sortie) {
+    app.dataset.sector = String(game.region.index);
+    app.style.setProperty('--current-sector', `var(--sector${game.region.index})`);
+  } else if ('sector' in app.dataset) {
+    delete app.dataset.sector;
+    app.style.removeProperty('--current-sector');
+  }
   app.dataset.art = String(home && area === 0 && !pilot);
   app.dataset.view = home ? 'home' : 'flight';
   dirty = true;
@@ -178,7 +205,7 @@ function menu() {
   all('.pilot').forEach((b, i) => b.setAttribute('aria-pressed', i === pilot));
   $('quizBtn').setAttribute('aria-pressed', quiz);
   $('rushBtn').setAttribute('aria-pressed', !quiz);
-  $('bankBtn').hidden = !quiz;
+  $('bankBtn').hidden = false;
   text('subjectTitle', bankName());
   text('difficulty', difficulties[difficulty][0] + ' ▾');
   text('best', fmt(num(book.best[bestKey()])));
@@ -328,6 +355,8 @@ function resetEffects() {
   artAnimation?.cancel();
   artAnimation = null;
   $('superArt').hidden = $('evolveFx').hidden = true;
+  $('skipCut').hidden = true;
+  $('superArt').querySelector('em').textContent='';
   superTimer = 0;
 }
 function show(k, title, body, actions, close) {
@@ -344,6 +373,7 @@ function show(k, title, body, actions, close) {
   turbine?.adjust(0, false);
   resetControls();
   if (phase === 'result') resetEffects();
+  else if(artAnimation)skipCut();
   $('battle').inert = true;
   $('replayStrip').inert = true;
   $('teacherStrip').inert = true;
@@ -399,7 +429,7 @@ $('modal').onclick = (e) => {
   if (e.target === $('modal')) closeAction?.();
 };
 $('bankBtn').onclick = () => selectBank(hide);
-function selectBank(done) {
+function selectBank(done, scope='solo') {
   tick();
   show(
     'NOVA   /   QUIZ',
@@ -413,22 +443,22 @@ function selectBank(done) {
             `<button class="bank ${!custom && i === subject ? 'on' : ''}"><span>${i ? banks[i - 1][0] : n}</span><small>${i ? banks[i - 1][1].length : banks.reduce((a, b) => a + b[1].length, 0)} 题 ${!custom && i === subject ? ' ✓' : ''}</small></button>`,
         )
         .join('') +
-      timerHTML(),
+      timerHTML(scope),
     [
-      ['导入 Excel / CSV', () => importDialog(() => selectBank(done), done), true],
+      ['导入 Excel / CSV', () => importDialog(() => selectBank(done,scope), done), true],
       ['完成', done],
     ],
     done,
   );
   $('bankLibrary').onclick = () => library.open({
-    rows:custom, subject, back:()=>selectBank(done),
+    rows:custom, subject, back:()=>selectBank(done,scope),
     apply(rows,builtin,index) {
       if (builtin) {subject=index;save('bank',subject);}
       useInHall(builtin ? null : rows);
       done();
     },
   });
-  bindTimer('solo', () => selectBank(done));
+  bindTimer(scope, () => selectBank(done,scope));
   all('.bank').forEach(
     (el, i) =>
       (el.onclick = () => {
@@ -442,6 +472,17 @@ function selectBank(done) {
   );
 }
 function lobby() {
+  clearCrate();
+  formationHud=mountFormation(null);quickHall=false;
+  if(chosenClass && !hallUid){grouped=null;roster=defaultRoster;teamLength=3;}
+  chosenClass=null;
+  voyageRef=null;pairRefs=[null,null];
+  if(hallUid){grouped=null;roster=defaultRoster;teamLength=3;hallUid=null;}
+  tactical.clear();
+  delete $('battle').dataset.patrol;
+  $('strikeCall').hidden=true;
+  text('strikeCall','');
+  clearAnswerPads();
   trace = null; playback = null;
   $('replayStrip').hidden = true;
   $('app').classList.remove('replaying');
@@ -449,7 +490,7 @@ function lobby() {
   // Drop student names, private questions and their event callbacks after the report.
   if (currentSquad) {
     $('explainNext').onclick = null;
-    if (currentSquad.team || custom) {
+    if (currentSquad.team || currentSquad.crew || custom) {
       for (const id of ['sides', 'answerGrid', 'pairActions', 'midNote', 'teamGuide', 'task', 'feedback', 'roundLabel', 'deskLive'])
         $(id).replaceChildren();
     }
@@ -601,7 +642,7 @@ $('balance').onclick = $('hangar').onclick = () => {
   hangar();
 };
 // Expeditions are separate flights. Their internal combat stage always starts at one.
-const stageNumber = (g) => (g.mission >= 0 ? g.mission + 1 : g.stage);
+const stageNumber = (g) => g.sortie?.id ?? (g.mission >= 0 ? g.mission + 1 : g.stage);
 const stageUnit = (g) => (g.mode === 'survival' ? '波' : '关');
 const stageLabel = (g) => `第 ${stageNumber(g)} ${stageUnit(g)}`;
 function recordProgress(r) {
@@ -658,6 +699,7 @@ function summary() {
   ]);
 }
 function pause() {
+  if(refit){refit.pause();return;}
   if (playback) {
     if (!dialog) show('NOVA  /  REPLAY','回放已暂停',`<p>${$('replayTime').textContent}　·　${tours[game.tour]} ${branches[game.branch][0]}</p><p>回放不更改成绩、星币或远征记录。</p>`,
       [['退出回放',()=>stopReplay(false)],['继续回放',hide,true]],hide);
@@ -672,10 +714,11 @@ function pause() {
 }
 function pilotPause() {
   const g = game;
+  const critical=g.sortie?Math.min(85,g.stats.crit*13):g.stats.crit*15;
   show(
     'NOVA  /  PAUSE',
     '已暂停',
-    `<p>${stageLabel(g)} · ${zones[g.zone]}　${modeName()}</p><p>Lv.${g.level} ${forms[g.level - 1]} · ${[...g.fused].map((i) => combos[i][0]).join(' / ') || '尚未融合'}</p>${summary()}<p>威力 ${Math.round(g.dmg * 10)}%　射速 ${g.rate.toFixed(1)}/秒　护盾 ${g.shield} 层</p><p>连锁 ${g.stats.arc}　追星弹 ${g.stats.rocket}　暴击 ${g.stats.crit * 15}%</p><p>${g.quiz ? '答对 ' + g.correct + '/' + g.answered + ' 题。' : ''}返航后会结算已获得的星币和分数。</p>`,
+    `<p>${stageLabel(g)} · ${g.region?.name || zones[g.zone]}　${modeName()}</p><p>Lv.${g.level} ${g.sortie?doctrine[g.pilot][g.level-1]:forms[g.level - 1]} · ${[...g.fused].map((i) => combos[i][0]).join(' / ') || '尚未融合'}</p>${summary()}<p>威力 ${Math.round(g.dmg * 10)}%　射速 ${g.rate.toFixed(1)}/秒　护盾 ${g.shield} 层</p><p>连锁 ${g.stats.arc}　追星弹 ${g.stats.rocket}　暴击 ${critical}%</p><p>${g.quiz ? '答对 ' + g.correct + '/' + g.answered + ' 题。' : ''}返航后会结算已获得的星币和分数。</p>`,
     [
       ['返航结算', () => finish(true)],
       ['画面与声音', () => comfortPanel(pilotPause)],
@@ -697,60 +740,73 @@ function finish(land) {
   const g = game,
     best = g.points > num(book.best[bestKey()]);
   if (best) book.best[bestKey()] = g.points;
-  const outcome = settle(logbook,g,stars);
+  const outcome = g.sortie ? {next:logbook,bonus:0,unlocked:[],gained:0} : settle(logbook,g,stars);
   logbook = outcome.next;
   const campaignDirty = outcome.gained > 0 || g.mission >= 0 && g.defeated;
   const campaignFailed = campaignDirty && !save('campaign',logbook);
   g.cash += outcome.bonus;
-  saveRun(g, modeName() + (g.tour ? ' · ' + tours[g.tour] : '') + ' · ' + difficulties[g.difficulty][0], pilots[pilot].name);
-  const won = runMode === 'expedition' && g.defeated > 0;
-  if (won) {
-    stars[mission] = Math.max(g.missionStars, stars[mission]);
-  }
-  const starSaveFailed = won && save('stars', stars) === false;
+  saveRun(g, modeName() + (g.tour ? ' · ' + tours[g.tour] : '') + ' · ' + difficulties[g.difficulty][0], pilots[g.pilot].name);
+  const won = (runMode === 'expedition' || !!g.sortie) && g.defeated > 0;
+  if (won && g.sortie) {
+    // Merge best stars from other windows before applying this flight.
+    const stored = readVoyage(read('voyage.v1', null), stars);
+    voyage.stars = voyage.stars.map((n,i) => Math.max(n,stored.stars[i]));
+    voyage.veteran = Math.max(voyage.veteran, stored.veteran);
+    voyage = readVoyage(voyage, stars);
+    g.missionStars = finishVoyage(voyage,g);
+  } else if (won) stars[mission] = Math.max(g.missionStars, stars[mission]);
+  const starSaveFailed = won && !(g.sortie ? save('voyage.v1',voyage) : save('stars', stars));
   flightReport(g,won,land,best,outcome,campaignFailed,starSaveFailed);
+  settleCrew(g,land&&!won);
 }
 function flightReport(g,won,land,best,outcome,campaignFailed,starSaveFailed) {
   const mistakes = g.errors
     .map(
       ({ row, choice }) =>
-        `<div class="mistake">${html(row[0])}<br>你的选择　${html(choice)}<strong>正确答案　${html(row[1])}</strong>${html(row[5] || '')}</div>`,
+        `<div class="mistake">${html(row[0])}<br>你的选择　${html(studentText(row,choice))}<strong>正确答案　${html(answerText(row))}</strong>${html(row[5] || '')}</div>`,
     )
     .join('');
   show(
     'NOVA  /  FLIGHT REPORT',
     won
-      ? '前哨解放　' + '★'.repeat(g.missionStars)
+      ? (g.sortie ? `${g.sortie.title}　` : '前哨解放　') + '★'.repeat(g.missionStars)
       : land
         ? g.state === 'loot'
           ? '凯旋返航'
           : '安全返航'
         : '飞行结束',
     reportBanner(
-      pilot,
+      g.pilot,
       g.level,
       best ? '刷新最高分' : '本局得分',
       fmt(g.points),
       `${difficulties[g.difficulty][0]}　·　${stageLabel(g)}　·　${fmt(g.distance)} m`,
       true,
     ) +
-      (won ? `<p>击破时耐久 ${g.finishHull} / ${g.max}　·　历史最佳 ${'★'.repeat(stars[mission])}</p>` : '') +
+      (won ? `<p>击破时耐久 ${g.finishHull} / ${g.max}　·　历史最佳 ${'★'.repeat(g.sortie ? voyage.stars[g.sortie.id-1] : stars[mission])}</p>` : '') +
       (g.tour ? `<div class="campaignNote">${tours[g.tour]} · ${branches[g.branch][0]}　${missions[g.mission][0]} ${outcome.fulfilled ? '✓' : '未完成'}　${outcome.bonus ? `首次完成 +${outcome.bonus} 星币` : ''}<small>特种机 ${g.eliteKills}　闪避 ${g.dodges}　补给 ${g.supplies}　${contractText(g.mission,g.tour)}</small></div>` : '') +
       (outcome.unlocked.length || outcome.gained ? `<div class="campaignNote">${outcome.gained ? `新收录 ${outcome.gained} 种融合　` : ''}${outcome.unlocked.length ? '解锁称号 · ' + outcome.unlocked.join('、') : ''}</div>` : '') +
       (g.mission >= 0 ? `<small>${nextObjective(logbook)}</small>` : '') +
       (g.tour && trace?.duration > 0 && !trace.full ? `<button class="lineBtn" id="replayFlight">回看本局飞行　${playTime(trace.duration)}　▷</button><small id="replayMessage" role="status">回放仅保留到离开战报</small>` : '') +
       (campaignFailed ? '<small>当前浏览器未保存任务记录，本页仍可查看。</small>' : '') +
-      `<p>${modeName()}　${g.quiz ? `<b>答对 ${g.correct} / ${g.answered} 题</b>` : '最高连击 ' + g.peak}　·　极限闪避 ${g.perfect} 次</p>${summary()}<p class="loadout">${airframes[pilot][0]}　Lv.${g.level} ${forms[g.level - 1]}　${[...g.fused].map((i) => combos[i][0]).join(' · ')}</p>${mistakes ? `<details><summary>错题回顾　${g.errors.length} 题</summary>${mistakes}</details><div class="guideStrip"><button id="againWrong">错题再战</button><button id="exportWrong">导出错题 CSV</button></div>` : ''}${canSave ? '' : '<p>浏览器无法保存，本次记录关闭后会丢失。</p>'}${starSaveFailed ? '<p>远征星级未保存，本次星级仅在当前页面有效。</p>' : ''}`,
+      `<p>${modeName()}　${g.quiz ? `<b>答对 ${g.correct} / ${g.answered} 题</b>` : '最高连击 ' + g.peak}　·　极限闪避 ${g.perfect} 次</p>${summary()}<p class="loadout">${airframes[g.pilot][0]}　Lv.${g.level} ${g.sortie?doctrine[g.pilot][g.level-1]:forms[g.level - 1]}　${[...g.fused].map((i) => combos[i][0]).join(' · ')}</p>${mistakes ? `<details><summary>错题回顾　${g.errors.length} 题</summary>${mistakes}</details><div class="guideStrip"><button id="againWrong">错题再战</button><button id="exportWrong">导出错题 CSV</button></div>` : ''}${canSave ? '' : '<p>浏览器无法保存，本次记录关闭后会丢失。</p>'}${starSaveFailed ? '<p>远征星级未保存，本次星级仅在当前页面有效。</p>' : ''}`,
     [
       ['首页', lobby],
-      [
+      g.sortie ? ['星域地图', () => {
+        const active=voyageRef;
+        lobby();voyageRef=active;
+        voyageScreen(g.sortie.id, g.pilot, g.quiz);
+      }] : [
         '机库',
         () => {
           lobby();
           hangar();
         },
       ],
-      won
+      g.sortie ? [won && g.sortie.id < 100 ? '下一关' : '再飞一局', () => {
+        voyageId = won && g.sortie.id < 100 ? g.sortie.id+1 : g.sortie.id;
+        start('voyage');
+      }, true] : won
         ? [
             '远征地图',
             () => {
@@ -774,13 +830,7 @@ function flightReport(g,won,land,best,outcome,campaignFailed,starSaveFailed) {
   if ($('replayFlight')) $('replayFlight').onclick = () => startReplay(() => flightReport(g,won,land,best,outcome,campaignFailed,starSaveFailed));
   if ($('exportWrong'))
     $('exportWrong').onclick = () =>
-      downloadCsv('星穹战机-错题复习.csv', [
-        sample[0],
-        ...[...new Set(g.errors.map((e) => e.row))].map((row) => [
-          ...Array.from({ length: 6 }, (_, i) => row[i] || ''),
-          '单选题',
-        ]),
-      ]);
+      downloadCsv('星穹战机-错题复习.csv',questionTable([...new Set(g.errors.map(e=>e.row))]));
   if ($('againWrong'))
     $('againWrong').onclick = () => {
       retrySource ??= runMode;
@@ -833,7 +883,7 @@ function pick(i) {
   fly();
 }
 function cards() {
-  if (runMode === 'expedition') return finish(true);
+  if (runMode === 'expedition' || runMode === 'voyage') return finish(true);
   changePhase('loot');
   const g = game;
   show(
@@ -864,7 +914,7 @@ function playSfx(fn) {
 function event(k, v) {
   switch (k) {
     case 'evolution':
-      announce('进化 · ' + forms[v - 1]);
+      announce('进化 · ' + (game?.sortie ? doctrine[game.pilot][v-1] : forms[v - 1]));
       if (game) world.effect('equip', { x: game.x, z: 0 });
       playSfx((s) => s.equip(true));
       break;
@@ -881,6 +931,21 @@ function event(k, v) {
       break;
     case 'stage':
       break;
+    case 'tacticalOpen':
+      if (v.kind==='shield') resetControls();
+      elapsedNotice=0;
+      tone(466,.28,932,.026,'triangle');
+      break;
+    case 'tacticalAnswer':
+      earnCrew(game,[v.ok]);
+      if (v.kind==='shield') resetControls();
+      elapsedNotice=0;
+      if(v.ok){
+        world.effect('equip',{x:game.x,z:0});
+        if(v.kind==='shield')playSfx(s=>s.ultimate(game.pilot));
+        else playSfx(s=>s.equip(true));
+      }else tone(310,.22,185,.029,'triangle');
+      break;
     case 'question':
       resetControls();
       if (playback && !$('superArt').hidden) $('superArt').classList.add('underQuiz');
@@ -892,7 +957,7 @@ function event(k, v) {
       message(
         v.ok
           ? `答对了！${mods[v.gate.k][0]} ${mods[v.gate.k][2]}`
-          : `${v.i < 0 ? '超时' : '答错了'}　·　正解 ${v.gate.q.row[1]}`,
+          : `${v.i === -1 ? '超时' : '答错了'}　·　正解 ${answerText(v.gate.q.row)}`,
         2,
         !v.ok,
       );
@@ -910,6 +975,9 @@ function event(k, v) {
       break;
     case 'fire':
       playSfx((s) => s.fire(game?.projectiles || 1));
+      break;
+    case 'bypass':
+      message('没穿过强化门 · 下次向左或右飞', 1.25);
       break;
     case 'pursuit':
       message('追踪机锁定 · 横移脱离', 1.2, true);
@@ -965,10 +1033,10 @@ function event(k, v) {
       playSfx((s) => s.chain(v));
       break;
     case 'pulse':
-      cutin(pilots[pilot].spell, pilot, powers[pilot]);
+      cutin(pilots[game.pilot].spell, game.pilot, game.sortie && game.level===6 ? doctrine[game.pilot][5] : powers[game.pilot]);
       world.effect(k);
-      message(pilots[pilot].spell + '　·　' + powers[pilot]);
-      playSfx((s) => s.ultimate(pilot));
+      message(pilots[game.pilot].spell + '　·　' + powers[game.pilot]);
+      playSfx((s) => s.ultimate(game.pilot));
       tone(130, 0.63, 986, 0.04, 'sawtooth');
       break;
     case 'perfect':
@@ -980,7 +1048,7 @@ function event(k, v) {
       playSfx((s) => s.dodge(false));
       break;
     case 'clear':
-      message('母舰击破　+' + ((game.difficulty === 2 ? 55 : 35) + (game.branch ? 20 : 0)) + ' 星币', 1.5);
+      message((game.sortie ? game.sortie.label : '母舰') + '击破　+' + ((game.difficulty === 2 ? 55 : 35) + (game.branch ? 20 : 0)) + ' 星币', 1.5);
       [392, 494, 587, 784].forEach((n, i) => tone(n, 0.39, n, 0.05, 'triangle', i * 0.1));
       break;
     case 'loot':
@@ -993,6 +1061,7 @@ function event(k, v) {
 }
 function fly() {
   world.effect('reset');
+  tactical.clear();
   hide();
   paint(game.zone, false);
   $('app').dataset.mission = String(game.mission);
@@ -1003,7 +1072,7 @@ function fly() {
   lastGate = null;
   lastHud = Object.create(null);
   message(
-    runMode === 'expedition'
+    game.sortie ? `${game.region.name}　·　${game.sortie.title}` : runMode === 'expedition'
       ? stages[mission][3]
       : `${stageLabel(game)}　·　${zones[game.zone]}`,
     1.45,
@@ -1030,16 +1099,22 @@ function start(which = 'normal') {
   tick();
   tone(184, 0.39, 740, 0.022, 'triangle');
   turbine?.burst(true, true);
-  const bank = runMode === 'survival' ? [] : runMode === 'expedition' || retryRows || quiz ? bankData() : [];
+  const bank = runMode === 'voyage' ? (voyageQuiz ? bankData() : []) : runMode === 'survival' ? [] : runMode === 'expedition' || retryRows || quiz ? bankData() : [];
   const options = { pilot, bank, zone: route, mode: runMode, mission, delay: timings.solo.delay, timing: { ...timings.solo }, difficulty, tour, branch };
-  game = new Flight(book.levels, event, options);
+  const student=runMode==='voyage'&&voyageRef&&!retryRows?bound(library.classes,voyageRef):null;
+  const crew=student?sortieCrew(library.classes,[[voyageRef]],rewardPolicy):null;
+  if(student){const kit=loadout(student);Object.assign(options,{pilot:kit.craft,classKit:kit.gear,rank:kit.rank});}
+  game = runMode === 'voyage'
+    ? new StarFlight([0,0,0,0], event, {...options, id:voyageId, questionSeed:newSeed()})
+    : new Flight(book.levels, event, options);
+  if(crew)game.crew=crew;
   trace = game.tour ? new FlightTrace(book.levels,{ ...options,seed:game.seed }) : null;
   changePhase('play');
   $('home').hidden = true;
   $('flight').hidden = false;
-  $('avatar').style.backgroundImage = `url("${all('.pilot img')[pilot].src}")`;
-  text('callsign', pilots[pilot].name);
-  text('spell', pilots[pilot].spell);
+  $('avatar').style.backgroundImage = `url("${all('.pilot img')[game.pilot].src}")`;
+  text('callsign', pilots[game.pilot].name);
+  text('spell', game.sortie ? doctrine[game.pilot][5] : pilots[game.pilot].spell);
   $('correctBox').hidden = !game.quiz;
   fly();
 }
@@ -1074,10 +1149,12 @@ function hudStyle(id, name, value, unit = '%') {
   if (name === '--p') style.setProperty(name, value + unit);
   else style[name] = value + unit;
 }
+const tactical=createTacticalHud({bind:battleButton,send:flightInput,active:canPlay});
 const pendingHazard = (a) => !a.done;
 function hud(dt) {
   const g = game;
-  hudText('tier', `Lv.${g.level}  ${forms[g.level - 1]}${g.fused.size ? '　融合 ×' + g.fused.size : ''}`);
+  tactical.render(g,!!playback);
+  hudText('tier', `Lv.${g.level}  ${g.sortie ? doctrine[g.pilot][g.level - 1] : forms[g.level - 1]}${g.fused.size ? '　融合 ×' + g.fused.size : ''}`);
   superTimer -= dt;
   hudHidden('evolveFx', superTimer <= 0 || g.state === 'question');
   elapsedNotice -= dt;
@@ -1088,14 +1165,14 @@ function hud(dt) {
   hudStyle('hit', 'opacity', clamp(flashTime * 2.7, 0, 0.83) * flashGain(), '');
   hudText(
     'distance',
-    runMode === 'survival'
+    g.sortie ? `${g.sortie.id}  ${g.sortie.title}` : runMode === 'survival'
       ? `生存 · 第 ${g.stage} 波`
       : runMode === 'expedition'
         ? stages[mission][0]
         : String(g.stage).padStart(2, '0') + '  ' + zones[g.zone],
   );
   hudText('meters', Math.floor(g.distance) + ' m');
-  hudStyle('progress', 'width', Math.min(100, (100 * g.t) / g.stageDuration));
+  hudStyle('progress', 'width', Math.min(100, (100 * (g.routeClock ?? g.t)) / g.stageDuration));
   const points = Math.round(g.points);
   if (changed('score', 'points', points)) hudText('score', fmt(points));
   hudText('streak', g.streak >= 3 ? g.streak + ' 连击 ×' + g.mult : '');
@@ -1107,7 +1184,7 @@ function hud(dt) {
   hudHidden('bossBar', !fighting);
   hudClass('flight', 'fightingBoss', fighting);
   if (g.boss) {
-    hudText('bossName', carriers[g.zone] + (g.tour ? [' · 锁定炮',' · 交替封锁',' · 核心追击'][g.boss.phase || 0] : '') + (Math.abs(g.x - g.boss.x) < 0.23 ? '　核心锁定 ×1.8' : '　对准核心'));
+    hudText('bossName', (g.sortie ? g.sortie.label + (g.sortie.flagship ? ` · ${['Ⅰ','Ⅱ','Ⅲ'][g.boss.phase]}` : '') : carriers[g.zone]) + (g.tour ? [' · 锁定炮',' · 交替封锁',' · 核心追击'][g.boss.phase || 0] : '') + (g.sortie ? '　'+g.coreStatus : Math.abs(g.x - g.boss.x) < 0.23 ? '　核心锁定 ×1.8' : '　对准核心'));
     hudStyle('bossHp', 'width', Math.max(0, (100 * g.boss.hp) / g.boss.max));
   }
   const ready = g.energy >= 100;
@@ -1120,18 +1197,18 @@ function hud(dt) {
   hudHidden('escapeLane', x === null);
   if (h) {
     const safe = x === null;
-    const dir = safe ? '保持位置' : Math.abs(x) < 0.22 ? '移到中间' : x < g.x ? '◀ 向左躲避' : '向右躲避 ▶';
-    hudText('danger', dir + '　' + h.t.toFixed(1) + ' s');
+    const dir = safe ? '保持位置' : Math.abs(x) < 0.075 && Math.abs(g.x) > 0.26 ? '移到中间' : x < g.x ? '◀ 向左躲避' : '向右躲避 ▶';
+    hudText('danger', (h.type ? patterns[h.type] + '　' : '') + dir + '　' + h.t.toFixed(1) + ' s');
     hudClass('danger', 'safe', safe);
     if (!safe) hudStyle('escapeLane', 'left', innerWidth / 2 + x * Math.min(innerWidth * 0.351, innerHeight * 0.464), 'px');
   }
-  const q = g.state === 'question',
-    a = g.gate;
+  const q = g.state === 'question' && !g.gate?.detail,
+    a = g.gate?.detail ? null : g.gate;
   hudHidden('prompt', !q);
   hudClass('app', 'answering', q);
   if (!q) hudClass('flight', 'wideQ', false);
   hudHidden('gates', !a);
-  hudHidden('notice', elapsedNotice <= 0 || q || !!h);
+  hudHidden('notice', elapsedNotice <= 0 || q || !!h || !!g.challenge || !!g.banner || !!g.gate?.detail);
   hudText(
     'hint',
     q
@@ -1152,7 +1229,7 @@ function hud(dt) {
   );
   if (a) {
     const f = q ? a.left / g.delay : a.z,
-      side = q ? a.selected : Number(g.x >= 0);
+      side = q ? a.selected : g.sortie && Math.abs(g.x)<=.095 ? -1 : Number(g.x >= 0);
     hudStyle('gates', 'top', q ? 43 : 32 + 27 * (1 - f));
     if (a !== lastGate) {
       lastGate = a;
@@ -1184,7 +1261,7 @@ function hud(dt) {
   }
 }
 function canPlay() {
-  return phase === 'play' && !dialog && (game?.state === 'run' || game?.state === 'question');
+  return !refit && phase === 'play' && !dialog && (game?.state === 'run' || game?.state === 'question');
 }
 function choose(i) {
   if (!canPlay()) return;
@@ -1203,7 +1280,13 @@ function cast() {
 $('skill').onclick = cast;
 window.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (refit) {refit.keyboard(e);return;}
   if (e.target.closest?.('input,textarea,select') && e.code !== 'Escape') return;
+  if (!dialog && e.target.closest?.('.answerPad button, #energyGates button') && ['Enter','Space','NumpadEnter'].includes(e.code)) {
+    if (e.repeat) e.preventDefault();
+    return;
+  }
+  if(!dialog && phase==='play' && tactical.key(e))return;
   if (dialog && e.code === 'KeyT' && $('modal').dataset.screen === 'control') {
     if (!e.repeat) closeAction?.();
     return;
@@ -1212,6 +1295,11 @@ window.addEventListener('keydown', (e) => {
     if (e.target.closest?.('#teacherStrip button:enabled, #pauseBtn, [data-answer]:enabled, [data-cast]:enabled') && ['Enter','NumpadEnter','Space'].includes(e.code)) {
       if (e.repeat) e.preventDefault();
       return;
+    }
+    if (currentSquad.state==='question' && answerPads.length && !currentSquad.discussing && !currentSquad.awaiting && e.code!=='Escape') {
+      const side=Number(e.target.closest?.('[data-pad]')?.dataset.pad ?? currentSquad.people.findIndex(p=>p.answer===null));
+      if(answerPads[side]?.key(e))return;
+      if(!['KeyP','KeyT','KeyB'].includes(e.code))return;
     }
     squadKey(e);
     return;
@@ -1273,7 +1361,7 @@ function onFlightCanvas(type, fn) {
   canvas.addEventListener(type, fn);
 }
 function aim(e) {
-  if (!canPlay()) return;
+  if (!canPlay() || game.challenge?.kind==='shield' || game.gate?.detail) return;
   flightInput('steer',(e.clientX - innerWidth * 0.5) / Math.min(innerWidth * 0.351, innerHeight * 0.464));
 }
 onFlightCanvas('pointerdown', (e) => {
@@ -1302,6 +1390,7 @@ window.addEventListener('blur', pause);
 let displayScale = devicePixelRatio, nextScaleCheck = 0;
 function resizeWorld() {
   displayScale = devicePixelRatio;
+  frameRaid(currentSquad,innerWidth,innerHeight);
   if (!world.resize()) return;
   dirty = true;
   frameHistory.reset();
@@ -1344,6 +1433,7 @@ function changeDisplay(light, failed) {
   resetControls();
   orbitDrag = null;
   dirty = true;
+  refit?.display?.(isLight);
   if (gallery) $('gallery').querySelector('footer span').textContent = isLight ? '轻量 2D' : '拖动战机旋转视角';
 }
 function onDisplayLost(e) {
@@ -1377,6 +1467,16 @@ function frame(now) {
     if (devicePixelRatio !== displayScale) resizeWorld();
   }
   let span = now - last;
+  if(refit){
+    last=now;
+    if(!refit.quick){
+      const dt=refit.paused?0:clamp(span/1000,0,.1);
+      if(dirty||!refit.paused)world.draw(dt,null,refit.craft,2);
+      dirty=false;
+    }
+    refit.advance(span/1000);
+    return;
+  }
   const frozen = !dialog && phase === 'squad' && currentSquad && (currentSquad.discussing || currentSquad.awaiting || currentSquad.waitingToAsk ||
     (explaining(currentSquad) && currentSquad.state === 'reveal'));
   if (frozen && !dirty && heldFrame === currentSquad && heldState === currentSquad.state) { last = now; return; }
@@ -1389,14 +1489,14 @@ function frame(now) {
   dirty = false;
   if (currentSquad && phase === 'squad' && !dialog) {
     if (frozen) dt = 0;
-    if (currentSquad.lesson) {
+    if (currentSquad.lesson || currentSquad.auto) {
       // Only a question already shown to the class can consume real elapsed time.
       const answering = !frozen && currentSquad.state === 'question';
       if (answering && span > 3000) pause();
       else if (!frozen) currentSquad.advanceLessonFrame(answering ? Math.max(0, span/1000) : dt, dirs);
     } else {
       const n = Math.max(1, Math.ceil(dt * 75));
-      for (let i = 0; i < n && !dialog; i++) currentSquad.tick(dt / n, dirs);
+      for (let i = 0; i < n && !dialog && !refit; i++) currentSquad.tick(dt / n, dirs);
     }
     if (!dialog && (frozen || prevState !== currentSquad.state || now - lastHUD > 46)) {
       lastHUD = now;
@@ -1412,13 +1512,19 @@ function frame(now) {
       text('replayTime',`回放　${playTime(playback.run.elapsed)} / ${playTime(trace.duration)}`);
     }
   } else if (game && !dialog) {
-    let n = Math.max(1, Math.ceil(dt * 90));
-    for (let i = 0; i < n && !dialog; i++) {
+    const n = Math.max(1, Math.ceil(dt * 90));
+    const prompt = game.challenge;
+    // Cap physics catch-up but keep an already visible gate or shield on real
+    // classroom time. A stalled tab should never cost the player an answer.
+    if(prompt && span>3000){pause();return;}
+    for (let i = 0; i < n && !dialog && !refit; i++) {
       trace?.step(dt / n,pressed || 0);
-      game.tick(dt / n, pressed || 0);
+      const answerTime=game.challenge ? (prompt===game.challenge ? Math.max(0,span)/1000/n : 0) : undefined;
+      game.tick(dt / n, pressed || 0, answerTime);
     }
     hud(dt);
   }
+  if(refit)return;
   const flightState = currentSquad || game;
   if (!dialog && !frozen && flightState?.state === 'run' && (phase === 'play' || phase === 'squad')) frameHistory.frame(now);
   else frameHistory.stop();
@@ -1428,21 +1534,39 @@ function frame(now) {
     (currentSquad.lecture || currentSquad.discussing || currentSquad.awaiting) &&
     ['question', 'reveal'].includes(currentSquad.state);
   if (!previewTimer) music(!dialog && sound ? (flightState ? running ? 1 : 0.25 : 0.62) : 0, classroomFocus);
-  world.draw(dt, currentSquad || game, gallery ? showcase : (currentSquad?.pilot ?? pilot), route);
+  world.draw(dt*(game?.motionScale||1), currentSquad || game, gallery ? showcase : (currentSquad?.pilot ?? game?.pilot ?? pilot), route);
 }
 if (world) requestAnimationFrame(frame);
+// Warm the gauge and portrait paint paths after the first frame. This tiny layer
+// sits behind the opaque sky and never participates in input or the game clock.
+requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  const layer=$('hudCache');
+  if(isLight || phase!=='home' || dialog) return layer.remove();
+  layer.querySelector('em').style.backgroundImage=`url("${document.querySelector('.pilot img').src}")`;
+  layer.hidden=false;
+  setTimeout(()=>layer.remove(),450);
+}));
 if (sound) prepareMusic();
 
-function cutin(name, hero = pilot, tail = '') {
+const motionLimit=matchMedia('(prefers-reduced-motion: reduce)');
+function skipCut(){
+  artAnimation?.cancel();artAnimation=null;
+  $('superArt').hidden=$('skipCut').hidden=true;
+  $('superArt').querySelector('em').textContent='';
+}
+$('skipCut').onclick=skipCut;
+function cutin(name, hero = pilot, tail = '', classroomCast=false) {
   const art = $('superArt');
-  if (!comfort.flashes || matchMedia('(prefers-reduced-motion: reduce)').matches || !art.animate) return;
+  if (!comfort.flashes || motionLimit.matches || !art.animate) return;
   artAnimation?.cancel();
   // Choose the banner lane before playback. A prompt can open before the
   // 1.12 s animation ends, including during faster expedition replays.
-  const duration = 1120;
+  const duration = classroomCast ? 950 : 1120;
+  art.classList.toggle('diagonal',classroomCast);
+  $('skipCut').hidden=false;
   const untilQuestion = currentSquad?.pair ? currentSquad.wait
     : game?.quiz && game.turn < 6 ? game.questionAt - game.t : Infinity;
-  art.classList.toggle('underQuiz', untilQuestion <= (duration / 1000 + 0.1) * (playback?.speed || 1));
+  art.classList.toggle('underQuiz', !classroomCast && untilQuestion <= (duration / 1000 + 0.1) * (playback?.speed || 1));
   art.hidden = false;
   art.style.setProperty('--trim', pilots[hero].color);
   art.firstElementChild.style.backgroundImage = `url("${all('.pilot img')[hero].src}")`;
@@ -1450,7 +1574,12 @@ function cutin(name, hero = pilot, tail = '') {
   art.querySelector('b').textContent = name;
   art.querySelector('em').textContent = tail;
   artAnimation = art.animate(
-    [
+    classroomCast ? [
+      {opacity:0,transform:'translate3d(-89%,20%,0) rotate(-6deg) skewX(-12deg)'},
+      {opacity:1,transform:'translate3d(-1%,0,0) rotate(-6deg) skewX(-12deg)',offset:.17},
+      {opacity:1,transform:'translate3d(1%,0,0) rotate(-6deg) skewX(-12deg)',offset:.69},
+      {opacity:0,transform:'translate3d(87%,-18%,0) rotate(-6deg) skewX(-12deg)'},
+    ] : [
       { opacity: 0, transform: 'translateX(-55%) skewX(-9deg)' },
       { opacity: 1, transform: 'translateX(1%) skewX(-9deg)', offset: 0.14 },
       { opacity: 1, transform: 'translateX(4%) skewX(-9deg)', offset: 0.7 },
@@ -1458,7 +1587,7 @@ function cutin(name, hero = pilot, tail = '') {
     ],
     { duration, easing: 'ease-out' },
   );
-  artAnimation.onfinish = () => (art.hidden = true);
+  artAnimation.onfinish = () => {art.hidden=$('skipCut').hidden=true;art.querySelector('em').textContent='';artAnimation=null;};
 }
 function announce(v) {
   const fx = $('evolveFx');
@@ -1530,11 +1659,11 @@ function importDialog(back, onUse, launchQuiz = false, pending = null) {
   show(
     'CLASSROOM   /   LOCAL',
     '导入题库',
-    `<p>选择星穹战机的 Excel 或 CSV 文件，读取首张表。前六列依次为题干、正确答案、三个干扰项和解析。单人飞行随机出现两个选项，班级和双人玩法可以保留全部选项。</p>
- <label class="upload">选择题库文件<input id="fileBank" type="file" accept=".csv,.tsv,.xlsx,.xls"></label><div id="checkImport" aria-live="polite">请选择表格，或进入题库管理导入 JSON、HTML 课件。</div>
+    `<p>可选 Excel、CSV、TSV 或 JSON。前六列保留原模板，第七列填题型，第八列可附离线配图。多选和排序的正确答案用 | 分隔。</p>
+ <label class="upload">选择题库文件<input id="fileBank" type="file" accept=".csv,.tsv,.xlsx,.xls,.json"></label><div id="checkImport" aria-live="polite">请选择表格，或进入题库管理导入 JSON、HTML 课件。</div>
  <button id="importManage" class="bankEntry">题库管理 · 导入课件　›</button>
  <div id="importKeep" hidden class="keepBank">${library.portable?'使用后自动保存到游戏文件 / 课堂数据':library.standalone?'独立课件请下载新 HTML 保存':'<label><input type="checkbox" id="keepInHall"> 保存到此浏览器，清场后仍保留</label>'}</div>
- <button id="template" class="lineBtn">下载 CSV 示例模板 ↓</button>`,
+ <div class="guideStrip"><button id="template" class="lineBtn">基础模板 CSV ↓</button><button id="sevenTemplate" class="lineBtn">七题型模板 CSV ↓</button></div>`,
     [
       ['返回', back],
       ['使用题库', () => {}, true],
@@ -1547,6 +1676,7 @@ function importDialog(back, onUse, launchQuiz = false, pending = null) {
   confirm.disabled = true;
   prepareImport(out);
   let ticket = 0;
+  $('sevenTemplate').onclick = () => downloadCsv('星穹战机-七题型模板.csv',questionTable(exercises));
   $('template').onclick = () => downloadCsv('星穹战机-导题模板.csv', sample);
   function useRows(rows,builtin,index) {
     if (builtin) {subject=index;save('bank',subject);}
@@ -1588,7 +1718,7 @@ function importDialog(back, onUse, launchQuiz = false, pending = null) {
     $('importManage').textContent='题库管理 · 导入课件　›';
     out.textContent='正在检查…';
     try {
-      const result=normalizeRows(await worksheet(file));
+      const result=normalizeRows(await questionSheet(file));
       if(id===ticket && out.isConnected) preview({...result,name:library.baseName(file.name)});
     } catch(e){if(id===ticket && out.isConnected)out.textContent=e.message;}
   };
@@ -1605,7 +1735,29 @@ function hangarArt(key, i) {
   };
   return `<div class="missionArt">${ids[key].map(picture).join('')}</div>`;
 }
+function voyageScreen(selected, chosen = pilot, withQuiz = voyageQuiz) {
+  tick();
+  const student=bound(library.classes,voyageRef);
+  if(!student)voyageRef=null;
+  showStarMap({show, exit:()=>{voyageRef=null;hide();}, data:voyage, selected, pilot:student?.craft??chosen, quiz:withQuiz,
+    student:student?.name,
+    bindStudent:(id,craft,quiz)=>pickPilot({ref:voyageRef,back:()=>voyageScreen(id,craft,quiz),title:'远征飞行员',
+      onPick:ref=>{voyageRef=ref;voyageScreen(id,student?pilot:craft,quiz);}}),
+    subject:bankName(),
+    pickBank:(id,craft,quiz)=>selectBank(()=>voyageScreen(id,craft,quiz)),
+    launch(id,craft,playQuiz) {
+      if (id>voyage.unlocked) return;
+      if(!student)pilot=craft;
+      voyageId=id;
+      voyageQuiz=playQuiz;
+      save('voyageQuiz',voyageQuiz);
+      retryRows=retrySource=null;
+      start('voyage');
+    },
+  });
+}
 function modeHub() {
+  quickHall=false;
   tick();
   show(
     'SUNCHASE  /  OPERATIONS',
@@ -1615,14 +1767,19 @@ function modeHub() {
         ([key, [name, desc, en]], i) =>
           `<button class="modeTile m${i}" data-mode="${key}">${hangarArt(key, i)}<small>0${i + 1}　/　${en}</small><b>${name}</b><span>${desc}</span></button>`,
       )
-      .join('')}</div><p class="quiet">当前题库　${bankName()} · ${bankData().length} 题　　出题时间可在设置中调整</p>`,
+      .join('')}</div><div class="extraSorties"><button data-classic="quiz">答题突袭　›</button><button data-classic="rush">无尽飞行　›</button></div><p class="quiet">当前题库　${bankName()} · ${bankData().length} 题　　出题时间可在设置中调整</p>`,
     [
       ['返回', hide],
+      ['星域远征 · 100 关', () => voyageScreen(), true],
       ['更换题库', () => selectBank(modeHub)],
     ],
     hide,
   );
   $('panel').className = 'wide';
+  $('modalActions').children[1].id='openVoyage';
+  for(const b of all('[data-classic]'))b.onclick=()=>{
+    quiz=b.dataset.classic==='quiz';save('quiz',quiz);menu();start();
+  };
   all('.modeTile').forEach(
     (el) =>
       (el.onclick = () => {
@@ -1635,6 +1792,31 @@ function modeHub() {
   );
 }
 $('moreBtn').onclick = modeHub;
+$('quickVoyage').onclick=()=>voyageScreen();
+// Remember only the controls, never the names or the selected students. A
+// deliberate timing change takes precedence over the continuous-start shortcut.
+const quickPreferences={};
+for(const scope of ['pair','team']){
+  const stored=read('quick.'+scope+'.v1'),t=timings[scope],defaults=timingDefaults[scope];
+  quickPreferences[scope]={
+    continuous:typeof stored?.continuous==='boolean'?stored.continuous:t.first===defaults.first&&t.gap===defaults.gap,
+    explain:stored?.explain===true,original:stored?.original!==false,
+  };
+}
+function updateQuick(scope,change){
+  const options=Object.assign(quickPreferences[scope],change);
+  const ok=save('quick.'+scope+'.v1',options);
+  if(!ok)displayStatus('快捷出击设置仅在本页有效。');
+  return ok;
+}
+function quickSetup(mode){
+  tick();quickHall=true;
+  const preferences=quickPreferences[mode==='duel'?'pair':'team'];
+  quickExplain=preferences.explain;quickOriginal=preferences.original;quickPace=preferences.continuous;
+  setupGame(mode);
+}
+$('quickDuel').onclick=()=>quickSetup('duel');
+$('quickTeam').onclick=()=>quickSetup('raid');
 function mapScreen() {
   show(
     'NOVA  /  EXPEDITION',
@@ -1808,28 +1990,46 @@ let grouped = null,
   matchLength = 6,
   teamLength = 3;
 let pairPick = null;
-function paintRoster() {
+function paintRoster(key){
   const duelHints = ['烈焰轰击 · 强力打击', '棱镜双发 · 4 秒双弹', '冰晶修复 · 回复 8 点'];
-  $('chooseShips').innerHTML = pairPick
-    .map(
-      (v, i) => `<div>
- <img class="squadModel" alt="" src="${vehicleAssets[(i ? 'reverse' : 'angle') + v + 1]}"><b>${i ? '蓝方' : '红方'} · ${pilots[v].name}</b><span>${duelHints[v]}</span>
- <span>${labels[i].slice(0, 2).join(' / ')} 横移　${labels[i][2]} 大招</span><button data-switch-pilot="${i}">切换机型 ↻</button></div>`,
-    )
-    .join('');
-  all('[data-switch-pilot]').forEach(
-    (el, i) =>
-      (el.onclick = () => {
-        const open = [0, 1, 2].find((j) => !pairPick.includes(j));
-        pairPick[i] = open;
-        tick();
-        paintRoster();
-      }),
-  );
+  $('chooseShips').innerHTML=pairPick.map((v,i)=>{
+    const student=bound(library.classes,pairRefs[i]);
+    if(!student)pairRefs[i]=null;
+    const craft=student?.craft??v,team=i?'蓝方':'红方';
+    const thumb=student?aircraftBadge(loadout(student)):`<img class="squadModel" alt="" src="${vehicleAssets[(i?'reverse':'angle')+v+1]}">`;
+    const switcher=student?'':`<button data-switch-pilot="${i}">切换机型 ↻</button>`;
+    return `<div>${thumb}<b>${team} · ${student?html(student.name):pilots[v].name}</b><span>${student?airframes[craft][0]+' · Lv.'+loadout(student).rank:quickHall?airframes[craft][0]+' · 系统战机':duelHints[craft]}</span>
+      ${quickHall||patrolChoice?'':`<span>${labels[i].slice(0,2).join(' / ')} 横移　${labels[i][2]} 大招</span>`}${switcher}
+      <button data-seat="${i}">${student?'换飞行员':'选择学生'} ›</button></div>`;
+  }).join('');
+  paintBadges($('chooseShips'));
+  for(const el of all('[data-switch-pilot]'))el.onclick=()=>{
+    const i=+el.dataset.switchPilot;
+    pairPick[i]=[0,1,2].find(j=>!pairPick.includes(j));tick();paintRoster(key);
+  };
+  for(const el of all('[data-seat]'))el.onclick=()=>{
+    const i=+el.dataset.seat;
+    pickPilot({title:(i?'蓝方':'红方')+'飞行员',ref:pairRefs[i],exclude:pairRefs[1-i],back:()=>setupGame(key),
+      onPick:ref=>{pairRefs[i]=ref;setupGame(key);}});
+  };
 }
 function setupGame(key) {
   const team = key === 'raid' || key === 'relay',
     coop = key === 'coop';
+  const back=quickHall?()=>{
+    quickHall=false;pairRefs=[null,null];
+    if(chosenClass){chosenClass=null;hallUid=null;grouped=null;roster=defaultRoster;teamLength=3;}
+    hide();
+  }:modeHub;
+  const useOptions=quickHall?quickOriginal:originalOptions;
+  const explain=quickHall?quickExplain:lectureMode;
+  const selected=team?teamNames(roster).length:2;
+  const groupLimit=team?maxRounds(grouped?.length||Math.max(selected,2)):0;
+  const largest=team&&grouped?Math.max(...grouped.map(g=>g.length)):0;
+  if(team)teamLength=Math.min(teamLength,groupLimit);
+  const tabs=team?[['raid','世界母舰'],['relay','编队竞速']]:[['duel','1V1 双人空战'],['coop','双人合作']];
+  const nav=quickHall?`<div class="readyTabs">${tabs.map(([mode,name])=>`<button data-quick-mode="${mode}" aria-pressed="${mode===key}">${name}</button>`).join('')}</div>`:'';
+  const quickGroups=quickHall&&team?`<div class="readyTeams"><span>${grouped?`${grouped.flat().length} 人 · ${grouped.length} 组`:'快速分组'}</span>${grouped?'':[3,4].map(n=>`<button data-groups="${n}" aria-pressed="${selected===n}">${n} 组</button>`).join('')}<button id="editList">${grouped?'查看分组':'自定义队名'}</button></div>`:'';
   const instructions = {
     duel: '移动躲避红区，击落敌机得分。答对而对手答错时，发射导弹扣除对方 19 点耐久。耐久归零出局，打完按总分排名。',
     coop: '两机在场时同时答对可合击。相隔不超过 1.65 秒开大，合击造成 135 点伤害并修复。坠机后可继续答题得分，等队友放大招救援。',
@@ -1838,11 +2038,12 @@ function setupGame(key) {
   };
   show(
     'MISSION  /  ' + modes[key][2],
-    modes[key][0],
-    `<p>${instructions[key]}</p>${team ? `${library.classes.items.length ? `<label class="field">使用已存班级<select id="hallClass"><option value="">选择班级</option>${library.classes.items.map((c,i)=>`<option value="${i}">${html(c.title)} · ${c.groups.flat().length} 人</option>`).join("")}</select></label>` : ""}<label class="field roster">参赛队名或昵称<textarea id="roster" autocomplete="off" maxlength="420" rows="3" spellcheck="false">${html(roster)}</textarea></label><small>用逗号或换行分开，2 至 12 组，每组最多 12 字。只保留在本次打开中。</small><div class="guideStrip"><button id="importRoster">${grouped ? '重新分组' : '名单随机分组'}</button><button id="goTeacher">带入教师中心</button></div>${grouped ? '<p class="quiet">已分 ' + grouped.length + ' 组，共 ' + grouped.flat().length + ' 人。每题轮换一名学生。</p>' : ''}` : `<div id="chooseShips" class="briefing"></div><p class="quiet">两人各选一架不同机型。默认左右键答题，双方锁定才揭晓，机库加成不带入对局。</p>`}
- <label class="field">${team ? '每组题数' : '本局题数'}<select id="rounds">${(team ? [...new Set([1, 2, 3, 5, 8, teamLength, ...(grouped ? [Math.max(...grouped.map((g) => g.length))] : [])])].sort((a, b) => a - b) : [4, 6, 8, 12]).map((n) => `<option value="${n}" ${(team ? teamLength : matchLength) === n ? 'selected' : ''}>${n} 题</option>`).join('')}</select></label>${timerHTML(team ? 'team' : 'pair')}<div class="field"><span>${bankName()} · ${bankData().length} 题</span><button id="matchImport">导入题库</button></div><label class="lecture"><input type="checkbox" id="originalOptions" ${originalOptions ? 'checked' : ''}> 保留原题选项　每题 2 至 4 个</label><small class="keyCaption" id="choiceHelp" ${originalOptions ? '' : 'hidden'}>${team ? '使用数字 1、2、3、4，或直接点选。' : '红方用 A S D F，蓝方用 H J K L。可直接点选。'}</small><label class="lecture"><input type="checkbox" id="explain" ${lectureMode ? 'checked' : ''}> 讲解模式　揭晓后由老师点按继续</label><small id="setupError" role="alert"></small>`,
+    quickHall?(team?'全班挑战':'双人出击'):modes[key][0],
+    `${nav}<p id="matchInstructions">${instructions[key]}</p>${quickHall?'':`<label class="lecture"><input type="checkbox" id="autoPatrol" ${patrolChoice?'checked':''}> 自动巡航　专注答题，连对触发大招</label>`}${team ? `${library.classes.items.length ? `<label class="field">使用已存班级<select id="hallClass"><option value="">选择班级</option>${library.classes.items.map((c,i)=>`<option value="${i}">${html(c.title)} · ${c.groups.flat().length} 人</option>`).join("")}</select></label>` : ""}${quickGroups}${largest>groupLimit?`<p class="quiet" id="unevenTeams">最大组有 ${largest} 人，每组上限 ${groupLimit} 题。要让每人出战，请先均分名单。</p>`:''}<div id="groupDetails" ${quickHall?'hidden':''}><label class="field roster">参赛队名或昵称<textarea id="roster" autocomplete="off" maxlength="420" rows="3" spellcheck="false">${html(roster)}</textarea></label><small>用逗号或换行分开，2 至 12 组，每组最多 12 字。只保留在本次打开中。</small><div class="guideStrip"><button id="importRoster">${grouped ? '重新分组' : '名单随机分组'}</button><button id="goTeacher">带入教师中心</button></div>${grouped ? '<p class="quiet">已分 ' + grouped.length + ' 组，共 ' + grouped.flat().length + ' 人。每题轮换一名学生。</p>' : ''}</div>` : `<div id="chooseShips" class="briefing"></div>${quickHall?'':'<p class="quiet">双方锁定后一起揭晓。选择学生可用个人战机。自动巡航时，改装只改变外观。</p>'}`}
+ <div class="rosterTools"><button id="setupRewards">改装奖励 · ${{finish:'结算开箱',choose:'现场选择',instant:'即时装备'}[rewardPolicy.mode]}</button><span>${team&&hallUid?'已启用个人机库 · 编号投屏':!team&&pairRefs.some(Boolean)?'已选学生使用个人战机':'绑定学号后积累配件'}</span></div>
+ <div class="readySettings"><label class="field">${team ? '每组题数' : '本局题数'}<select id="rounds">${(team ? [...new Set([1, 2, 3, 5, 8, teamLength, ...(largest ? [Math.min(largest,groupLimit)] : [])])].sort((a, b) => a - b) : [4, 6, 8, 12]).map((n) => `<option value="${n}" ${(team ? teamLength : matchLength) === n ? 'selected' : ''}>${n} 题</option>`).join('')}</select></label>${timerHTML(team ? 'team' : 'pair')}</div><div class="field readyBank"><span>${bankName()} · ${bankData().length} 题</span><button id="matchSelect">换题库</button><button id="matchImport">导入题库</button></div>${quickHall?`<details id="matchAdvanced"><summary>更多设置 · ${quickPace?'连续出题':'按设定节奏'}${explain?' · 讲解模式':''}</summary><label class="lecture"><input id="quickPace" type="checkbox" ${quickPace?'checked':''}> 连续出题　立即出首题，题间巡航 0.8 秒</label>`:''}<label class="lecture"><input type="checkbox" id="originalOptions" ${useOptions ? 'checked' : ''}> 保留原题选项　每题 2 至 4 个</label><small class="keyCaption" id="choiceHelp" ${useOptions ? '' : 'hidden'}>${team ? '使用数字 1、2、3、4，或直接点选。' : '红方用 A S D F，蓝方用 H J K L。可直接点选。'}</small><label class="lecture"><input type="checkbox" id="explain" ${explain ? 'checked' : ''}> 讲解模式　揭晓后由老师点按继续</label>${quickHall?'</details>':''}<small id="setupError" role="alert"></small>`,
     [
-      ['返回', modeHub],
+      ['返回', back],
       [
         '开始出击',
         () => {
@@ -1874,15 +2075,26 @@ function setupGame(key) {
             text('setupError', '分组数量和队名数量不一致，请调整队名或重新分组');
             return;
           }
+          if(team && (!Number.isInteger(rounds) || rounds<1 || rounds>maxRounds(names.length))){
+            text('setupError',`每组最多 ${maxRounds(names.length)} 题，请减少每组题数。`);
+            return;
+          }
           if (team) {
             roster = $('roster').value;
             teamLength = rounds;
           } else matchLength = rounds;
+          const item=team&&hallUid?library.classes.items.find(c=>c.hangar?.uid===hallUid):null;
+          if(team && hallUid && (!item||JSON.stringify(item.groups)!==JSON.stringify(grouped))){text('setupError','班级已变更，请重新选择班级。');return;}
           beginMatch({
             mode: key,
+            refs:team?seatMap(item,grouped):pairRefs.map(ref=>[ref]),
+            auto: quickHall || patrolChoice,
+            quick: quickHall,
+            continuous: quickHall && quickPace,
+            explain: quickHall ? quickExplain : lectureMode,
             names,
             rounds,
-            original: originalOptions,
+            original: quickHall ? quickOriginal : originalOptions,
             groups: team ? grouped : null,
             formation: team ? null : [...pairPick],
           });
@@ -1890,33 +2102,62 @@ function setupGame(key) {
         true,
       ],
     ],
-    modeHub,
+    back,
   );
-  $('panel').className = 'medium';
+  $('panel').className = quickHall?'medium readyRoom':'medium';
+  if(quickHall){
+    for(const btn of all('[data-quick-mode]'))btn.onclick=()=>{tick();setupGame(btn.dataset.quickMode);};
+    for(const btn of all('[data-groups]'))btn.onclick=()=>{
+      const n=+btn.dataset.groups;
+      if(n===selected)return;
+      roster=defaultRoster.split('，').slice(0,n).join('，');setupGame(key);
+    };
+    if(team)$('editList').onclick=()=>{
+      const details=$('groupDetails');details.hidden=!details.hidden;
+      $('editList').textContent=details.hidden?(grouped?'查看分组':'自定义队名'):'收起';
+    };
+    const updateAdvanced=()=>{$('matchAdvanced').firstElementChild.textContent='更多设置 · '+(quickPace?'连续出题':'按设定节奏')+(quickExplain?' · 讲解模式':'');};
+    $('quickPace').onchange=e=>{quickPace=e.target.checked;updateQuick(team?'team':'pair',{continuous:quickPace});updateAdvanced();};
+    $('matchAdvanced').onchange=updateAdvanced;
+  }
   if (!team) {
     pairPick ??= [pilot, (pilot + 1) % 3];
-    paintRoster();
   }
+  $('setupRewards').onclick=()=>rewardEditor(show,rewardPolicy,()=>setupGame(key),r=>{savePolicy(r);setupGame(key);});
   bindTimer(team ? 'team' : 'pair', () => setupGame(key));
+  $('matchSelect').onclick=()=>selectBank(()=>setupGame(key),team?'team':'pair');
+  if(quickHall)$('timerMore').onclick=()=>{
+    const scope=team?'team':'pair';
+    comfortPanel(()=>{
+      const pref=quickPreferences[scope];
+      quickPace=pref.continuous;quickOriginal=pref.original;quickExplain=pref.explain;
+      setupGame(key);
+    },scope);
+  };
   $('rounds').onchange = () => {
     if (team) teamLength = +$('rounds').value;
     else matchLength = +$('rounds').value;
   };
   if (team) {
     const field = $('roster');
+    if($('hallClass')&&(hallUid||chosenClass)){
+      const i=library.classes.items.findIndex(c=>hallUid?c.hangar?.uid===hallUid:c===chosenClass);
+      if(i>=0)$('hallClass').value=String(i);
+    }
     if ($('hallClass')) $('hallClass').onchange=e=>{
       const item=library.classes.items[e.target.value];
-      if(!item)return;
+      chosenClass=item||null;hallUid=item?.hangar?.uid||null;
+      if(!item){grouped=null;roster=defaultRoster;teamLength=3;setupGame(key);return;}
       grouped=item.groups.map(g=>g.slice());
       roster=item.names.join('，');
-      teamLength=Math.min(120,Math.floor(480/grouped.length),Math.max(...grouped.map(g=>g.length)));
+      teamLength=Math.min(maxRounds(grouped.length),Math.max(...grouped.map(g=>g.length)));
       setupGame(key);
     };
     $('goTeacher').onclick = () => {
       const names = field.value.split(/[\n,，、]/).map(x=>x.trim()).filter(Boolean);
       try {
-        classroom.fromHall({ mode:key,names,groups:grouped,rounds:+$('rounds').value,rows:custom,subject,delay:timings.team.delay,timing:timings.team,
-          original:originalOptions,lecture:lectureMode });
+        classroom.fromHall({ mode:key,classUid:hallUid,names,groups:grouped,rounds:+$('rounds').value,rows:custom,subject,delay:timings.team.delay,timing:timings.team,
+          original:quickHall?quickOriginal:originalOptions,lecture:quickHall?quickExplain:lectureMode });
       } catch (e) {
         text('setupError',e.message);
         $('setupError').scrollIntoView({block:'nearest'});
@@ -1933,7 +2174,7 @@ function setupGame(key) {
       clear.id = 'clearRoster';
       clear.textContent = '清除本次名单';
       clear.onclick = () => {
-        grouped = setup = null;
+        chosenClass=hallUid=null;grouped = setup = null;
         teamLength = 3;
         roster = defaultRoster;
         setupGame(key);
@@ -1951,12 +2192,25 @@ function setupGame(key) {
       rosterDialog(key);
     };
   }
+  const setPatrol=()=>{
+    if(!quickHall)patrolChoice=$('autoPatrol').checked;
+    if(!team)paintRoster(key);
+    text('matchInstructions',quickHall||patrolChoice ? ({
+      duel:'红蓝分区作答，双方锁定后开火。单方答对，击中对手 19 点。连对 2 题发动大招。',
+      coop:'两人答对合击，答错损失 34 点耐久。队友坠机后，由仍在飞行的队友答对一题救援。',
+      raid:'每组轮流出战，答对一题轰击母舰 130 点。击破后继续完成全班轮换。',
+      relay:'每组轮流出战，答对一题推进 600 分。各组轮数相同。',
+    })[key] : instructions[key]);
+  };
+  if(!quickHall)$('autoPatrol').onchange=setPatrol;
+  setPatrol();
   $('originalOptions').onchange = (e) => {
-    originalOptions = e.target.checked;
-    save('originalOptions', originalOptions);
-    $('choiceHelp').hidden = !originalOptions;
+    if(quickHall){quickOriginal=e.target.checked;updateQuick(team?'team':'pair',{original:quickOriginal});}
+    else{originalOptions=e.target.checked;save('originalOptions', originalOptions);}
+    $('choiceHelp').hidden = !e.target.checked;
   };
   $('explain').onchange = (e) => {
+    if(quickHall){quickExplain=e.target.checked;updateQuick(team?'team':'pair',{explain:quickExplain});return;}
     lectureMode = e.target.checked;
     save('lectureMode', lectureMode);
   };
@@ -2000,7 +2254,14 @@ function battleButton(button, action) {
   };
 }
 function beginMatch(opts) {
+  let crew=null;
+  if(!opts.restored && !retryRows && !opts.base && !opts.lesson?.practice){
+    try{crew=sortieCrew(library.classes,opts.refs,opts.lesson?.rewards||rewardPolicy);}
+    catch(e){displayStatus(e.message);return;}
+  }
+  clearCrate();
   frameHistory.reset();
+  clearAnswerPads();
   setup = opts;
   tick();
   runMode = opts.mode;
@@ -2020,18 +2281,32 @@ function beginMatch(opts) {
     partner: opts.formation?.[1],
     bank: opts.bank || bankData(),
     delay: opts.lesson?.delay ?? schedule.delay,
-    timing: schedule,
+    timing: opts.continuous ? {...schedule, first:0,gap:.8} : schedule,
     signal: matchEvent,
   }));
   s.signal = matchEvent;
+  frameRaid(s,innerWidth,innerHeight);
+  s.explain=opts.explain ?? lectureMode;
+  if(s.team && opts.quick && !s.lesson){
+    for(const p of s.members)p.hero=p.defaultHero=(pilot+p.side)%3;
+  }
+  if(crew){
+    s.crew=crew;crew.install(s);
+  }
+  // A retry has no permanent awards or crew. It must still respect the same
+  // projected identities in the answer labels, mistake review and CSV.
+  if(s.team && !s.lesson && (crew || opts.numbered))s.concealed=true;
   $('home').hidden = $('flight').hidden = true;
   $('battle').hidden = false;
   $('app').dataset.squad = s.pair ? 'pair' : 'team';
+  $('battle').dataset.patrol=s.auto?s.mode:'';
+  formationHud=mountFormation(s);
+  $('strikeCall').hidden=true;
   classroom.attach(s);
   $('app').classList.remove('answering');
   $('hit').style.opacity = 0;
   paint(route, false);
-  text('matchMode', s.lesson ? blueprints[s.lesson.type][0] : retryRows ? '错题再战' : modes[runMode][0]);
+  text('matchMode', s.lesson ? blueprints[s.lesson.type][0] : retryRows ? '错题再战' : s.auto && s.mode==='relay' ? '编队竞速' : modes[runMode][0]);
   $('enemyMeter').hidden = !s.shared;
   $('sides').innerHTML = s.people
     .map(
@@ -2080,7 +2355,33 @@ function beginMatch(opts) {
 function extendedKeys(team, index) {
   return team ? ['1', '2', '3', '4'] : index ? ['H', 'J', 'K', 'L'] : ['A', 'S', 'D', 'F'];
 }
+let answerPads=[];
+function clearAnswerPads(){
+  answerPads=[];
+  $('challenge').removeAttribute('data-kind');
+  $('challenge').classList.remove('usesPad','illustrated');
+  setFigure($('taskImage'),null);
+  if($('answerGrid').querySelector('.answerPad'))$('answerGrid').replaceChildren();
+}
 function paintChoices(s) {
+  clearAnswerPads();
+  $('challenge').dataset.kind=s.q.kind;
+  $('challenge').classList.toggle('illustrated',!!s.q.q.row[7]);
+  setFigure($('taskImage'),s.q.q.row[7]);
+  if(s.q.typed){
+    const q=s.q;
+    $('challenge').classList.remove('many');
+    $('challenge').classList.add('usesPad');
+    $('answerGrid').innerHTML=s.people.map((p,i)=>`<div class="lock u${i}"><b></b><div></div></div>`).join('');
+    answerPads=s.people.map((p,i)=>createAnswerPad($('answerGrid').children[i].lastElementChild,q,{
+      bind:battleButton,side:i,name:s.team?s.activeName:p.name,
+      submit:value=>{
+        if(s!==currentSquad || s.q!==q || dialog)return;
+        if(s.choose(i,value))drawSquad();
+      },
+    }));
+    return;
+  }
   $('challenge').classList.toggle('many', s.q.list.length > 2);
   $('answerGrid').innerHTML = s.people
     .map(
@@ -2104,11 +2405,15 @@ function paintChoices(s) {
 function matchEvent(raw, v) {
   const k = commonSignal(raw);
   const s = currentSquad;
+  if(k==='resume' || k==='question'){s.crew?.install(s);if(s.team)s.pilot=s.lead.hero;}
   if (k === 'end') {
     matchReport();
     return;
   }
   if (k === 'question') {
+    if(s.auto && artAnimation)skipCut();
+    if(s.auto)clearCrate();
+    $('strikeCall').hidden=true;
     paintChoices(s);
     $('explainNext').hidden = true;
     resetControls();
@@ -2124,7 +2429,7 @@ function matchEvent(raw, v) {
       el.disabled = false;
     });
   } else if (k === 'answer') {
-    $('explainNext').hidden = !!s.lesson || !lectureMode;
+    $('explainNext').hidden = !!s.lesson || !explaining(s);
     if (v.every(Boolean)) {
       world.effect('equip', { x: 0, z: 0 });
       playSfx((sfxObj) => sfxObj.equip(!!s.answerSync));
@@ -2142,12 +2447,28 @@ function matchEvent(raw, v) {
       (s.practice ? (v[0] ? '补答成功 · 不计分　' : '补答不计分　') : s.judgment === 'show' ? '展示不计分　' : s.answerSync ? '双星合击！　' :
         s.lesson ? v[0] ? `本组 +${s.records.at(-1).points} 分　` : `复习方向 · ${s.q.q.name}　` : '') +
         '正解　' +
-        s.q.list[s.q.right] +
+        answerText(s.q.q.row) +
         (s.q.q.row[5] ? '　·　' + s.q.q.row[5] : '') +
         (s.q.q.previous ? `　上次正确率 ${rate(s.q.q.previous.correct,s.q.q.previous.n)}　${s.q.q.previous.wrong.map(([w,n])=>`误选 ${w} ×${n}`).join(' ')}` : '') +
         (s.lesson && s.turn === s.total ? '　·　本轮结束后查看战报' : ''),
     );
     showFeedback = !!s.lesson;
+    if(s.auto && !s.lesson)$('challenge').scrollTop=0;
+    earnCrew(s,v);
+  } else if (k==='strike'){
+    // Manual reveal holds the scene at the point of impact, instead of a
+    // blank first frame. The class clock and aircraft remain completely still.
+    if(explaining(s)){v.age=.43;v.impacted=true;}
+    const pilot=s.people[v.side],hero=pilot.hero;
+    const name=s.team?`第 ${s.index+1} 组`:pilot.name;
+    const hit=v.type==='sync'?'双机合击激光':v.type==='rescue'?'队友救援 · 耐久恢复至 45':v.type==='duel'?(v.hit.every(Boolean)?'双向拦截':'导弹命中　−19'):v.type==='rush'?'加速冲刺':s.defeated?(s.boss.downTurn===s.turn?'母舰击破':'胜利巡航'):'星穹重炮';
+    text('strikeCall',hit);
+    $('strikeCall').hidden=false;
+    if(v.cut){
+      cutin(v.type==='sync'?'双星共鸣':pilots[hero].spell,hero,`${name}　·　连对 ${v.streak} 题`,true);
+      playSfx(obj=>obj.ultimate(hero));
+    }else if(v.type==='sync' || v.type==='rescue')playSfx(obj=>obj.equip(true));
+    else playSfx(obj=>obj.fire(2));
   } else if (k === 'ouch') {
     world.effect('hurt');
     playSfx((sfxObj) => sfxObj.hurt(false));
@@ -2203,6 +2524,9 @@ function drawSquad() {
     asking = s.state === 'question',
     reveal = s.state === 'reveal',
     question = asking || reveal;
+  formationHud?.();
+  setHidden($('strikeCall'), !reveal || !s.auto || !s.attack || s.discussing || s.practice);
+  if(s.discussing && artAnimation)skipCut();
   if (s.lesson) {
     const changed = classroom.hud(s);
     if (!changed && !showFeedback && lessonHudMounted) {
@@ -2214,7 +2538,7 @@ function drawSquad() {
   }
   setHidden($('challenge'), !question);
   toggleClass($('app'), 'answering', question);
-  setHidden($('pairActions'), question);
+  setHidden($('pairActions'), question || s.auto);
   setHidden($('midNote'), question || !!s.lesson);
   setHidden($('arenaTargets'), question);
   text(
@@ -2229,7 +2553,8 @@ function drawSquad() {
     setLabel(box.children[0], s.pair ? p.name + ' · ' + airframes[p.hero][0] : s.concealed ? `第${s.index+1}组` : p.name);
     setLabel(box.children[1], fmt(p.score) + ' 分');
     meterWidth(box.children[2].firstElementChild, s.lesson ? 100 * p.attempts / s.lesson.rounds : p.hp);
-    setLabel(box.children[3], s.lesson ? `已答 ${p.attempts}/${s.lesson.rounds}　答对 ${p.correct}` : s.team ? '答对 ' + p.correct + '/' + p.attempts : `耐久 ${p.hp}　Lv.${p.rank}`);
+    setLabel(box.children[3], s.lesson ? `已答 ${p.attempts}/${s.lesson.rounds}　答对 ${p.correct}` : s.team ? '答对 ' + p.correct + '/' + p.attempts : !p.hp && s.mode==='coop' ? s.auto ? '待救援 · 队友答对可复飞' : '待救援 · 队友开大可复飞' : `耐久 ${p.hp}　Lv.${p.rank}`);
+    toggleClass(box,'grounded',!p.hp && s.mode==='coop');
     if (s.pair) {
       const bt = $('pairActions').children[i].firstElementChild;
       setLabel(
@@ -2276,6 +2601,13 @@ function drawSquad() {
             : '请选择'),
       );
       const disabled = reveal || locked || s.awaiting || s.discussing;
+      if(answerPads[i]){
+        const label=s.team?s.activeName:p.name;
+        const pad=answerPads[i].root;
+        if(pad.getAttribute('aria-label')!==label+'作答区')answerPads[i].rename(label);
+        answerPads[i].lock(disabled,p.answer,reveal);
+        continue;
+      }
       for (const el of card.lastElementChild.children) {
         if (el.disabled !== disabled) el.disabled = disabled;
         if (s.lesson) toggleClass(el, 'chosen', s.awaiting && +el.dataset.answer === p.answer);
@@ -2310,7 +2642,7 @@ function drawSquad() {
       ? s.toast
       : s.team
         ? `${s.activeName}　准备作答`
-        : s.t < 3
+        : s.auto ? s.mode==='coop'?'双机巡航 · 同答合击':'自动巡航 · 分区作答' : s.t < 3
           ? '左右移动 · 自动开火'
           : s.shared
             ? people.some((p) => !p.hp) ? '队友坠机 · 能量满后开大救援' : '同步大招触发合击'
@@ -2319,7 +2651,7 @@ function drawSquad() {
   setHidden($('teamGuide'), !s.team || question);
   text(
     'teamGuide',
-    s.team ? `下一棒　${s.members[(s.index + 1) % s.members.length].name}　·　全场答对 ${s.correct} 题` : '',
+    s.team ? `下一棒　${s.nextName||'最后一棒'}　·　全场答对 ${s.correct} 题` : '',
   );
 }
 function squadPause() {
@@ -2336,24 +2668,30 @@ function squadPause() {
     hide,
   );
 }
-function matchReport() {
+function matchReport(reopen=null) {
   const s = currentSquad;
+  formationHud=mountFormation(null);
+  clearAnswerPads();
+  $('strikeCall').hidden=true;
+  text('strikeCall','');
   changePhase('result');
   if (s.lesson) {
     // Never leave a revealed name or an answer mounted beneath an anonymous report.
-    // Teacher sessions and resumed backups are isolated from permanent flight rewards.
+    // Only a live, explicitly bound classroom can own a crew. Imported progress cannot re-award its answers.
     classroom.attach(null);
     $('battle').hidden = true;
     $('app').classList.remove('answering');
     $('explainNext').onclick = null;
     for (const id of ['sides','answerGrid','pairActions','midNote','teamGuide','task','feedback','roundLabel']) $(id).replaceChildren();
-    return classroom.report(s);
+    classroom.report(s);settleCrew(s);delete s.crew;return;
   }
-  saveRun(
+  if(!reopen)saveRun(
     s,
     modes[s.mode][0] + (retryRows ? ' · 错题再战' : ''),
     s.pair ? s.members.map((p) => pilots[p.hero].name).join(' / ') : pilots[pilot].name,
   );
+  const showName=p=>s.team?sideName(s,p):p.name;
+  const projected=projectedResult(s);
   const sorted = s.members
     .slice()
     .sort((a, b) =>
@@ -2367,12 +2705,12 @@ function matchReport() {
   const errors = s.errors
     .map(
       (r) =>
-        `<div class="mistake"><b>${html(r.who)}</b>　${html(r.row[0])}<br>选择　${html(r.choice)}<strong>正确答案　${html(r.row[1])}</strong>${html(r.row[5] || '')}</div>`,
+        `<div class="mistake"><b>${html(r.who)}</b>　${html(r.row[0])}<br>选择　${html(studentText(r.row,r.choice))}<strong>正确答案　${html(answerText(r.row))}</strong>${html(r.row[5] || '')}</div>`,
     )
     .join('');
   show(
     'REPORT  /  ' + modes[s.mode][2],
-    s.result,
+    projected,
     reportBanner(
       s.pair ? sorted[0].hero : pilot,
       s.pair ? sorted[0].rank : 1,
@@ -2384,13 +2722,13 @@ function matchReport() {
       sorted
         .map(
           (p, i) =>
-            `<div class="record tally" style="--amount:${((100 * p.score) / Math.max(1, ...sorted.map((item) => item.score))).toFixed(3)}%"><b>${s.aborted || s.shared ? '' : `<i>${String(rank(i)).padStart(2, '0')}</i>`}${html(p.name)}</b><span>答对 ${p.correct}/${p.attempts}${s.shared ? '　伤害 ' + p.damage : s.pair ? '　耐久 ' + p.hp : ''}</span><strong>${fmt(p.score)} 分</strong></div>`,
+            `<div class="record tally" style="--amount:${((100 * p.score) / Math.max(1, ...sorted.map((item) => item.score))).toFixed(3)}%"><b>${s.aborted || s.shared ? '' : `<i>${String(rank(i)).padStart(2, '0')}</i>`}${html(showName(p))}</b><span>答对 ${p.correct}/${p.attempts}${s.shared ? '　伤害 ' + p.damage : s.pair ? '　耐久 ' + p.hp : ''}</span><strong>${fmt(p.score)} 分</strong></div>`,
         )
         .join('') +
       (errors
         ? `<details><summary>错题回顾　${missed.length} 题 · ${s.errors.length} 次</summary>${errors}</details><div class="guideStrip"><button id="retryTeam">错题再战</button><button id="saveMissed">导出错题题库</button></div>`
         : '') +
-      (s.groups ? '<p class="quiet">导出的成绩表将包含本次参与作答的姓名，请妥善保存。</p>' : '') +
+      (s.groups ? (s.concealed ? '<p class="quiet">本次成绩按组号与座号导出。</p>' : '<p class="quiet">导出的成绩表将包含本次参与作答的姓名，请妥善保存。</p>') : '') +
       '<button class="lineBtn" id="exportScores">导出本次成绩 CSV ↓</button>' +
       (canSave ? '' : '<p>浏览器无法保存，关闭后本局星币不会保留。</p>'),
     [
@@ -2406,7 +2744,7 @@ function matchReport() {
         '再来一局',
         () => {
           retryRows = null;
-          beginMatch(setup.base || setup);
+          beginMatch({...setup.base||setup,champion:null,reign:0});
         },
         true,
       ],
@@ -2416,13 +2754,10 @@ function matchReport() {
   $('panel').className = 'medium';
   if (missed.length) {
     $('saveMissed').onclick = () =>
-      downloadCsv('星穹战机-错题题库.csv', [
-        sample[0],
-        ...missed.map((row) => Array.from({ length: 6 }, (_, i) => row[i] || '').concat('单选题')),
-      ]);
+      downloadCsv('星穹战机-错题题库.csv',questionTable(missed));
     $('retryTeam').onclick = () => {
       const base = setup.base || setup;
-      const retrySetup = { ...base, base, rounds: Math.ceil(missed.length / (s.team ? s.members.length : 1)) };
+      const retrySetup = { ...base, base, numbered:s.concealed, rounds: Math.ceil(missed.length / (s.team ? s.members.length : 1)) };
       retryRows = missed;
       beginMatch(retrySetup);
     };
@@ -2430,12 +2765,34 @@ function matchReport() {
   $('exportScores').onclick = () =>
     downloadCsv('星穹战机-' + modes[s.mode][0] + '战报.csv', [
       ['参赛方', '得分', '答对', '作答', '击落', '对母舰伤害', '结果'],
-      ...sorted.map((p) => [p.name, p.score, p.correct, p.attempts, p.kills, p.damage, s.result]),
+      ...sorted.map((p) => [showName(p), p.score, p.correct, p.attempts, p.kills, p.damage, projected]),
       ...(s.groups ? [[], ['轮次', '小组与学生', '作答结果'], ...s.log] : []),
       [],
       ['错题人', '题干', '所选', '正确答案', '解析'],
-      ...s.errors.map((e) => [e.who, e.row[0], e.choice, e.row[1], e.row[5] || '']),
+      ...s.errors.map((e) => [e.who, e.row[0], e.choice, answerText(e.row), e.row[5] || '']),
     ]);
+  if(s.mode==='duel' && s.winner && !s.aborted && !retryRows){
+    const winner=sorted[0].side, other=1-winner, base=setup;
+    const refs=base.refs?.map(row=>row[0])||[null,null];
+    const next=nextChallenger(library.classes,refs[winner],refs[other]);
+    const streak=base.champion===winner?(base.reign||1)+1:1;
+    const row=document.createElement('div');row.className='defendRow';
+    const invited=next?`挑战者 · 班级名单第 ${next.seat+1} 位`:'挑战者 · 系统战机';
+    row.innerHTML=`<div><strong>${winner?'蓝':'红'}方守擂　${streak} 连胜</strong><small>${invited}</small></div><button id="defend">胜者守擂　›</button><button id="newRival">指定对手</button>`;
+    const banner=$('body').querySelector('.missionRibbon');
+    if(banner)banner.after(row);else $('body').prepend(row);
+    const play=ref=>{
+      pairRefs=[...refs];pairRefs[other]=ref;
+      const formation=[...base.formation];
+      if(!ref)formation[other]=[0,1,2].find(j=>j!==formation[other]&&j!==formation[winner]);
+      beginMatch({...base,formation,refs:pairRefs.map(r=>[r]),champion:winner,reign:streak});
+    };
+    $('defend').onclick=()=>play(next?.ref||null);
+    $('newRival').onclick=()=>pickPilot({title:'选择挑战者',ref:next?.ref||refs[other],exclude:refs[winner],
+      back:()=>matchReport(s),onPick:play,manage:null});
+  }
+  if(reopen && s.growthNotice)$('body').prepend(s.growthNotice);
+  else settleCrew(s);
 }
 function squadKey(e) {
   const s = currentSquad,
@@ -2457,7 +2814,7 @@ function squadKey(e) {
       return;
     }
   }
-  if (!s.lesson && s.state === 'reveal' && lectureMode && ['Enter', 'Space'].includes(k)) {
+  if (!s.lesson && s.state === 'reveal' && explaining(s) && ['Enter', 'Space'].includes(k)) {
     e.preventDefault();
     if (!e.repeat) $('explainNext').click();
     return;
@@ -2505,13 +2862,13 @@ function squadKey(e) {
 }
 let orbitDrag = null;
 onFlightCanvas('pointerdown', (e) => {
-  if (gallery && !isLight) {
+  if (gallery && !isLight || refit&&!refit.quick) {
     canvas.setPointerCapture(e.pointerId);
     orbitDrag = [e.pointerId, e.clientX, +canvas.dataset.orbit || 0, e.clientY, +canvas.dataset.elevation || 0];
   }
 });
 onFlightCanvas('pointermove', (e) => {
-  if (gallery && orbitDrag && e.pointerId === orbitDrag[0]) {
+  if ((gallery||refit&&!refit.quick) && orbitDrag && e.pointerId === orbitDrag[0]) {
     canvas.dataset.elevation = clamp(orbitDrag[4] + ((e.clientY - orbitDrag[3]) * 3) / innerHeight, -1.12, 1.27);
     canvas.dataset.orbit = orbitDrag[2] + ((e.clientX - orbitDrag[1]) * 5) / innerWidth;
     dirty = true;
@@ -2520,7 +2877,7 @@ onFlightCanvas('pointermove', (e) => {
 onFlightCanvas('lostpointercapture', () => (orbitDrag = null));
 function trackTouch(e) {
   const s = currentSquad;
-  if (!s?.pair || phase !== 'squad' || dialog || s.state !== 'run') return;
+  if (refit || !s?.pair || phase !== 'squad' || dialog || s.state !== 'run') return;
   if (e.type === 'pointerdown') {
     const side = Number(e.clientX >= innerWidth / 2);
     // Only one active touch can control each pilot.
@@ -2607,7 +2964,7 @@ function rosterDialog(key) {
   $('shuffleNames').onclick = previewList;
   use.onclick = () => {
     if (!preview) return;
-    grouped = preview;
+    chosenClass=hallUid=null;grouped = preview;
     roster = grouped.map((_, i) => `第${i + 1}组`).join('，');
     teamLength = Math.max(...grouped.map((group) => group.length));
     setupGame(key);
@@ -2633,9 +2990,15 @@ function editTiming(scope) {
         Object.assign(p, { timing, delay:value.delay, lecture:value.lecture, original:value.original });
         return true;
       }
+      const previous=timings[scope];
       timings[scope] = { ...timing, delay:value.delay };
       let ok = persistTiming();
       if (scope !== 'solo') {
+        const change={};
+        if(previous.first!==timing.first || previous.gap!==timing.gap)change.continuous=false;
+        if(lectureMode!==value.lecture)change.explain=value.lecture;
+        if(originalOptions!==value.original)change.original=value.original;
+        if(Object.keys(change).length)ok=updateQuick(scope,change)&&ok;
         if (lectureMode !== value.lecture) ok = save('lectureMode', lectureMode=value.lecture) && ok;
         if (originalOptions !== value.original) ok = save('originalOptions', originalOptions=value.original) && ok;
       }
@@ -2747,6 +3110,111 @@ function comfortPanel(back = hide, scope = 'solo') {
     previewTimer = setTimeout(()=>{ stopPreview(); if ($('mixStatus')) text('mixStatus','试听结束'); },3000);
   };
 }
+// Short-lived student references stay outside the saved lesson and anonymous report.
+const pickPilot=params=>chooseStudent({show,shelf:library.classes,manage:classroom.rosterEditor,...params});
+function openLeague(back=hide,uid){
+  rankings({show,shelf:library.classes,back,uid,manage:classroom.rosterEditor,
+    inspect:(ref,returnTo)=>bay(ref,{inspect:true,back:returnTo})});
+}
+function savePolicy(value){
+  rewardPolicy=policyFor(value,true);
+  classroom?.defaultRewards?.(rewardPolicy);
+  if(!save('rewards.v1',rewardPolicy))displayStatus('奖励设置仅在本页有效。');
+}
+function disposeBay(){
+  if(!refit?.quick){
+    delete canvas.previewGear;
+    for(const key of ['preview','orbit','elevation','zoom','refit'])delete canvas.dataset[key];
+  }
+  refit=null;orbitDrag=null;resetControls();dirty=true;last=performance.now();
+}
+function bayOptions(){
+  last=performance.now();dirty=true;
+  return {finish:disposeBay,onSound:()=>$('audio').onclick(),muted:()=>!sound};
+}
+function bay(ref,settings={}){
+  const person=bound(library.classes,ref);
+  if(person?.pending&&!settings.inspect&&!settings.award){
+    return bay(ref,{award:{id:person.pending.id,title:'待领取的改装箱'},after:()=>bay(ref)});
+  }
+  resetControls();skipCut();
+  try{
+    refit=openHangar({...bayOptions(),shelf:library.classes,ref,click:()=>playSfx(obj=>obj.equip(false)),flat:isLight,
+      back:hide,another:()=>pilotDesk(ref),league:()=>openLeague(()=>bay(ref),ref?.uid),
+      after:()=>{hide();displayStatus(library.classes.standalone?'本页出战战机已更新，请备份机库后再关闭课件。':'已保存，下次选择该学生时自动出战。');},...settings});
+    refit.root.addEventListener('click',()=>{dirty=true;});
+  }catch(e){displayStatus(e.message);settings.after?.();}
+}
+function pilotDesk(ref=null){
+  pickPilot({ref,title:'我的机库',back:hide,free:'系统试飞 · 体验全部配件',onPick:value=>{hide();bay(value);}});
+}
+function showCrate(msg){
+  let notice=$('crateFlash');
+  if(!notice){notice=document.createElement('div');notice.id='crateFlash';notice.className='crateFlash';notice.setAttribute('role','status');$('app').append(notice);}
+  notice.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 9 5v10l-9 5-9-5V7Zm-9 5 9 5 9-5m-9 15V12M8 5l9 5v4"/></svg><span></span>';
+  notice.lastElementChild.textContent=msg;notice.getAnimations?.().forEach(a=>{a.currentTime=0;});
+  clearTimeout(crateTimer);crateTimer=setTimeout(clearCrate,1150);
+}
+function clearCrate(){clearTimeout(crateTimer);$('crateFlash')?.remove();}
+function earnCrew(s,ok){
+  const crew=s.crew;
+  if(!crew || crew.done || s.practice || ['show','skip'].includes(s.judgment))return;
+  const offers=crew.record(s,ok);
+  if(crew.policy.mode==='finish'){
+    const recipients=[];
+    for(let i=0;i<ok.length;i++){
+      const e=crew.current(s,i);
+      if(ok[i]&&e?.lootTurn===s.turn)recipients.push(s.pair?(i?'蓝方':'红方'):s.team?`第 ${s.index+1} 组`:'');
+    }
+    if(recipients.length)showCrate(recipients.join('、')+'　改装箱入袋');
+    return;
+  }
+  if(!offers.length)return;
+  const apply=ids=>{
+    try{
+      crew.claim(offers,ids);crew.install(s);
+      showCrate('已装上　'+ids.map(id=>part(id).name).join(' · '));
+      playSfx(obj=>obj.equip(false));
+    }catch(e){s.rewardError=e.message;displayStatus(e.message);}
+  };
+  if(crew.policy.mode==='instant')apply(offers.map(o=>o.pool[0]));
+  else{
+    resetControls();frameHistory.stop();
+    turbine?.adjust(0,false);music(.2);skipCut();
+    refit=openFieldKit({...bayOptions(),bind:battleButton,choices:offers,pair:s.pair,claim:apply});
+  }
+}
+function settleCrew(s,abort=false){
+  if(!s.crew || s.crew.done)return;
+  clearCrate();
+  let result;
+  const showResult=(label,warn=false)=>{
+    const row=document.createElement('div');row.className='fleetResult'+(warn?' warn':'');
+    row.setAttribute('role','status');row.textContent=label;
+    if(s.pair)s.growthNotice=row;
+    const banner=$('body').querySelector('.missionRibbon');
+    if(banner)banner.after(row);else $('body').prepend(row);
+  };
+  try{result=s.crew.settle(s,abort);}catch(e){showResult('本局成长未保存。'+e.message,true);return;}
+  if(s.rewardError)showResult(s.rewardError,true);
+  if(result.abort || !result.played)return;
+  const {pending,mvp}=result;
+  const label=mvp?`MVP　第 ${mvp.side+1} 组 ${mvp.seat+1} 号　·　`:'';
+  const prefix=s.mode==='raid'&&s.defeated&&result.granted?'全班盲盒　·　':'';
+  let i=0;
+  const next=()=>{
+    if(i>=pending.length){
+      const count=result.granted;
+      showResult(prefix+label+`${result.played} 人已结算　·　${count?'获得 '+count+' 件配件':'成绩已记录'}`+(library.classes.standalone?'　独立课件请先备份机库。':''));
+      return;
+    }
+    const {ref,id,side,seat}=pending[i++];
+    const title=s.pair?(side?'蓝方':'红方')+' · 胜利改装':s.team?`MVP · 第${side+1}组 ${seat+1}号`:'远征改装';
+    bay(ref,{award:{id,title},after:next});
+  };
+  next();
+}
+
 const library = createBankDesk({show,banks,replaceActive(oldRows,newRows) {
   if (custom===oldRows) useInHall(newRows);
   library.replaceLesson?.(oldRows,newRows);
@@ -2758,7 +3226,7 @@ else {
   if (savedBank) useInHall(savedBank.rows);
 }
 const classroom = createClassroom({
-  library, useInHall,
+  library, useInHall, getRewards:()=>rewardPolicy,saveRewards:savePolicy,league:openLeague,
   newLessonTiming() {
     const defaults = timings.lesson;
     return defaults.useDefault ? { timing:timingFor('lesson', defaults), delay:defaults.delay,
@@ -2770,10 +3238,12 @@ const classroom = createClassroom({
   clear(){
     library.clear();
     save('customBank', '');
+    hallUid=voyageRef=null;pairRefs=[null,null];
     grouped = custom = retryRows = retrySource = setup = null;
     roster = defaultRoster; teamLength = 3;
     lobby(); menu();
   },
 });
+$('fleetBtn').onclick = () => {tick();pilotDesk();};
 $('teacherBtn').onclick = () => { tick(); classroom.prepare('', true); };
 $('comfortBtn').onclick = () => comfortPanel();

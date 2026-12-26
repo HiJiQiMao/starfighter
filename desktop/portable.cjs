@@ -1,5 +1,7 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path');
+const schema=require('./question-schema.cjs');
+const fleet=require('./hangar-schema.cjs');
 const maxBytes=32*1024*1024;
 function validateBanks(text) {
   if (typeof text!=='string' || Buffer.byteLength(text)>maxBytes) throw Error('题库过大');
@@ -10,8 +12,7 @@ function validateBanks(text) {
     if(typeof item?.name!=='string'||!item.name.trim()||item.name.length>48||Object.keys(item).length!==2||
        !Array.isArray(item.rows)||!item.rows.length||item.rows.length>2499)throw Error('题库无效');
     for(const row of item.rows){
-      if(!Array.isArray(row)||row.length!==6||row.some((s,i)=>typeof s!=='string'||s.length>[120,48,48,48,48,500][i])||
-          !row[0]||!row[1]||!row[2])throw Error('题目格式错误');
+      if(!schema.storedRow(row))throw Error('题目格式错误');
     }
   }
 }
@@ -21,11 +22,16 @@ function validateClasses(text){
   if(data?.format!=='starfighter.classes'||data.version!==1||Object.keys(data).length!==3||
      !Array.isArray(data.classes)||data.classes.length>100)throw Error('班级文件格式错误');
   const valid=(s,n)=>typeof s==='string'&&s.trim()&&s.length<=n&&!/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(s);
+  const classIds=new Set();
   for(const item of data.classes){
-    if(!valid(item?.title,32)||Object.keys(item).length!==3||!Array.isArray(item.names)||
+    if(!valid(item?.title,32)||Object.keys(item).length!==(Object.hasOwn(item,'hangar')?4:3)||!Array.isArray(item.names)||
        !Array.isArray(item.groups)||item.names.length!==item.groups.length||item.names.length<2||item.names.length>12||
        item.names.some(n=>!valid(n,12))||item.groups.some(g=>!Array.isArray(g)||!g.length||g.length>240||g.some(n=>!valid(n,32)))||
-       item.groups.flat().length>240)throw Error('分组无效');
+       item.groups.flat().length>240 || new Set(item.groups.flat()).size!==item.groups.flat().length)throw Error('分组无效');
+    if(Object.hasOwn(item,'hangar')){
+      if(!fleet.validHangar(item.hangar,item.groups)||classIds.has(item.hangar.uid))throw Error('学生机库无效');
+      classIds.add(item.hangar.uid);
+    }
   }
 }
 function createStore(folder,classes=false){
