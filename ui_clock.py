@@ -52,9 +52,9 @@ clock = r'''(() => {
     ui((answer===el('#left span').textContent)===right ? '#left' : '#right');advance();
   };
   window.twoAnswers = (right=false) => {
-    const answer=correct[el('#task').textContent];
-    if(!answer)throw Error('unexpected question');
     for(const lock of document.querySelectorAll('#answerGrid .lock')) {
+      const answer=correct[(lock.querySelector('.sideQuestion') || el('#task')).textContent];
+      if(!answer)throw Error('unexpected question');
       const button = [...lock.querySelectorAll('button')].find(b=>(answer===b.querySelector('span').textContent)===right);
       if(!button || button.disabled)throw Error('missing answer');button.click();
     }

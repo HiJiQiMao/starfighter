@@ -1,6 +1,6 @@
 // A normalized flight path is shared by the GPU instance batch and the Canvas projection.
 // x is the lane coordinate, z is forward distance. The last argument is altitude in metres.
-import { patrolEffects } from './patrol.js';
+import { patrolEffects, cruiseEffects } from './patrol.js';
 import { approachX } from './barrage.js';
 import { trails } from './sectors.js';
 const pi=Math.PI, tau=pi*2;
@@ -193,6 +193,8 @@ function carrier(g,segment){
 }
 export function starEffects(g,segment,rock){
   if(!g)return;
+  // Keep the letters and door openings clear even during safe cruising.
+  if(g.lane || g.pair && g.state==='question' && g.answerMode==='fly')return;
   if(g.sortie){
     for(const h of g.hazards)hazard(h,segment,rock);
     for(const e of g.foes){
@@ -208,6 +210,7 @@ export function starEffects(g,segment,rock){
     boosters(g,segment);
   }
   if(g.auto)patrolEffects(g,segment);
+  else if(g.readPause===false && (g.state==='question' || g.challenge))cruiseEffects(g,segment);
   if(g.sortie || g.auto)carrier(g,segment);
   if(g.nova)weapon(g.nova,segment);
 }

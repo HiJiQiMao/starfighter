@@ -55,7 +55,7 @@ with sync_playwright() as pw:
     b=start('chrome' if '--chrome' in sys.argv else 'msedge');p=new(b)
     try:
         hit('#teacherBtn');hit('[data-template=raid]');hit('[data-rule=lecture]');hit('#lessonRoster');p.locator('#deskCount').select_option('12');put('#rosterFile','roster.csv',roster);wait("el('#rosterStats').innerText.includes('240 人')");hit('#deskOrder');hit(gold)
-        hit('#lessonBank');put('#courseFile','bank.csv',qraw);wait("el('#coursePreview').innerText.includes('2499 题')");hit(gold)
+        hit('#lessonBank');put('#courseFile','bank.csv',qraw);wait("el('#coursePreview').innerText.includes('2499 题')");hit('#useOnce')
         p.locator('[data-rule=rounds]').fill('41');assert p.locator(gold).is_disabled();p.locator('[data-rule=rounds]').fill('40');assert not p.locator(gold).is_disabled();hit(gold)
         block(0,240);p.evaluate('challengeNow();advance(10)');q=p.locator('#task').inner_text();order=p.locator('.lock button span').all_text_contents();remaining=p.locator('#roundLabel').inner_text();hp=p.locator('#matchRound').inner_text()
         hit('#deskPause');hit('#backupLesson');anon=download(gold);hit('#backupNames');named=download(gold);assert '模拟学员' not in anon.decode() and '模拟学员240' in named.decode() and 'id0022' not in named.decode();assert len(json.loads(named)['actions'])==246;clean()

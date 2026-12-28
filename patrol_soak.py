@@ -33,8 +33,8 @@ const play=(mode,good)=>{
  let refits=0;
  for(let i=0;i<good.length;i++){
   challengeNow();advance(1,18);
-  const right=correct[el('#task').textContent];expect(right,'unknown answer');
   for(const [j,pad] of Array.from(document.querySelectorAll('#answerGrid .lock')).entries()){
+   const right=correct[(pad.querySelector('.sideQuestion') || el('#task')).textContent];expect(right,'unknown answer');
    const btn=[...pad.querySelectorAll('button')].find(e=>(e.querySelector('span').textContent===right)===!!(good[i]&(1<<j)));
    expect(btn&&!btn.disabled,mode+' missing input');btn.click();
   }

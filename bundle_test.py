@@ -40,12 +40,10 @@ def verify_release():
     call('rules',[npm,'test'])
     call('package',[sys.executable,'-X','utf8','-u','release.py'])
     # ZIP timestamps can change after extraction. Compare every payload rather than headers.
-    from release import TEACHER_BUNDLE
-    for archive in (BUNDLE,TEACHER_BUNDLE):
-        with zipfile.ZipFile(ROOT/archive) as master,zipfile.ZipFile(work/archive) as new:
-            assert new.testzip() is None and master.namelist()==new.namelist()
-            assert all(master.read(k)==new.read(k) for k in master.namelist())
-    results['teacher_zip']=signature(ROOT/TEACHER_BUNDLE)
+    with zipfile.ZipFile(ROOT/BUNDLE) as master,zipfile.ZipFile(work/BUNDLE) as new:
+        assert new.testzip() is None and master.namelist()==new.namelist()
+        assert all(master.read(k)==new.read(k) for k in master.namelist())
+    assert not list(work.glob('教师课堂包-*.zip'))
     for case in ['teacher_ui.py','guide_ui.py','field_guide_ui.py','tour_ui.py','checkpoint_ui.py','keyboard_ui.py','large_class_ui.py','import_edges_ui.py','input_ui.py','timing_ui.py','live_ui.py','camera_ui.py','reading_ui.py']:
         call(case,[sys.executable,'-X','utf8','-u',case])
     if '--quick' not in sys.argv:
@@ -58,7 +56,6 @@ def verify_release():
         results['modes']=[v['mode'] for v in turns]
     assert all((work/name).read_bytes()==(ROOT/name).read_bytes() for name in FILES)
     assert results['zip']==signature(target) and results['html']==signature(ROOT/PAGE)
-    assert results['teacher_zip']==signature(ROOT/TEACHER_BUNDLE)
     (folder/'audit.json').write_text(json.dumps(results,ensure_ascii=False,indent=2),'utf8')
     print('PASS release',results,flush=True)
 

@@ -38,7 +38,7 @@ def upload():
     })
     page.wait_for_function("()=>!el('#modalActions .gold').disabled", polling=40)
     assert '可用 2 题' in page.locator('#checkImport').text_content()
-    run("ui('#modalActions .gold')")
+    run("ui('#useOnce')")
 
 
 def records():

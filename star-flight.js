@@ -1,4 +1,4 @@
-import { planTactics, advanceTactics, openNextTactic, chargeShield, takeLane } from './tactics.js';
+import { planTactics, advanceTactics, openNextTactic, chargeShield, canChangeTactic, changeTactic } from './tactics.js';
 import { Flight, compact } from './flight.js';
 import { starStage } from './sectors.js';
 import { launchBarrage, guideBarrage } from './barrage.js';
@@ -35,13 +35,15 @@ export class StarFlight extends Flight {
     this.evolve();
   }
   get routeClock(){return this.quiz?this.sortieClock:this.t;}
-  takeLane(index){return takeLane(this,index);}
   charge(value){return chargeShield(this,value);}
+  get canChangeQuestion(){return canChangeTactic(this);}
+  changeQuestion(){return changeTactic(this);}
   tick(dt,dir=0,answerTime=dt){
     if(this.state!=='run' || !this.quiz)return super.tick(dt,dir);
+    const reading=!!this.challenge;
     advanceTactics(this,dt,answerTime);
-    if(this.state!=='run')return;
-    super.tick(dt*this.motionScale,this.challenge?.kind==='shield'?0:dir);
+    if(reading || this.state!=='run')return;
+    super.tick(dt,dir);
   }
   hurt(amount){
     // Reading or typing never costs a hull, even with a slow projector.
@@ -241,7 +243,7 @@ export class StarFlight extends Flight {
     }
   }
   pulse(){
-    if(this.state!=='run' || this.energy<100 || this.challenge?.kind==='shield')return false;
+    if(this.state!=='run' || this.energy<100 || this.challenge)return false;
     this.casts++;
     this.energy=0;
     this.safe=Math.max(this.safe,1.55);

@@ -131,6 +131,11 @@ if __name__ == '__main__':
     original = entry.read_bytes().decode('utf8')
     page = build(original, out)
     (out / 'index.html').write_bytes(page.encode())
+    # The optimized page fetches this clean, self-contained build for both
+    # the offline download and course exports. Keep them on the same release.
+    offline = out / '星穹战机 3.0.html'
+    if offline.resolve() != entry.resolve():
+        offline.write_bytes(original.encode())
     # Keep the old shared single-file URL working after the 2.0 rename.
     legacy = out / '星穹战机 1.0.html'
     if legacy.resolve() != entry.resolve() and not legacy.exists():

@@ -1,4 +1,5 @@
-import { patrolFrame } from './patrol.js';
+import { gateX, gateColors, gateDepth, gateHalfSpan, gateOpacity, gateHeightScale, pilotScale } from './lanes.js';
+import { patrolFrame, carrierDepth } from './patrol.js';
 import { makeFittings } from './fleet-rig.js';
 import { writeTransform } from './rendering.js';
 import { emblem } from './campaign.js';
@@ -503,7 +504,15 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     risks.push(risk);
     scene.add(...risk);
   }
-  const gates = ['#67f4ff','#ffcc6b','#bb9aff','#7bffc4'].map(tint=>{
+  // Each side can pass a gate independently. Keep the gate opacity separate
+  // from the opaque materials shared by aircraft and scenery.
+  const gateMaterials = [0,1].map(()=>[lit,lamp].map(source=>{
+    const m=source.clone();
+    m.transparent=true;
+    m.forceSinglePass=true;
+    return m;
+  }));
+  const gates = [...gateColors,...gateColors].map((tint,k)=>{
     const hoop=object(({box,plate})=>{
       for(const d of [-1,1]){
         box('#103454',d*.95,1.12,0,.071,2.26,.11);
@@ -516,6 +525,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       box(tint,0,.09,.03,1.87,.05,.07,1);
       box(tint,0,2.28,0,1.89,.05,.07,1);
     });
+    hoop.children.forEach((mesh,i)=>{mesh.material=gateMaterials[k>>2][i]});
     scene.add(hoop);return hoop;
   });
   const fences = [-1, 1].map((s) => {
@@ -789,7 +799,9 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     const home = !state,
       area = state?.zone ?? zoneIndex,
       stellar = area === 2;
-    const pace = !state?.auto && (state?.state === 'question' || state?.state === 'reveal') ? 0 : state?.state === 'clear' ? dt * 0.31 : dt;
+    const reading = state?.state === 'question' || !!state?.challenge;
+    dt *= reading && state.readPause ? 0 : (state?.motionScale ?? 1);
+    const pace = !state?.auto && state?.state === 'reveal' ? 0 : state?.state === 'clear' ? dt * 0.31 : dt;
     t += dt;
     scroll += pace * (home ? 2.8 : state?.over ? 14 : 9.4);
     dust.visible = stellar;
@@ -837,7 +849,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     if (run.visible) selectArches(region);
     orbit(t, scroll, width / 4);
     let pitch = home ? 0.26 : port ? 0.32 : 0.338;
-    const bank = state && !partner && !state.team && !comfort.levelHorizon ? state.tilt : 0;
+    const bank = state && !partner && !state.team && !comfort.levelHorizon ? state.tilt*(1-state.readFocus) : 0;
     const view=patrolFrame(state,W,H);
     if(fieldOffset!==view){
       if(view)camera.setViewOffset(W,H,-view.x*W,-view.y*H,W,H);
@@ -848,10 +860,11 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     camera.position.set(0, home ? 6.5 : port ? 6.8 : 6, 10.5);
     // A frozen simulation must never keep sampling random camera offsets, or
     // carry an impact across a question, a reveal, or a pause into the next run.
-    if (shake) shake = pace > 0 && comfort.shake && !motionPreference.matches ? Math.max(0, shake - 2.8 * pace) : 0;
+    if (shake) shake = pace > 0 && !reading && comfort.shake && !motionPreference.matches ? Math.max(0, shake - 2.8 * pace) : 0;
     if (shake) {
-      camera.position.x += (rand() - 0.5) * shake;
-      camera.position.y += (rand() - 0.5) * shake;
+      const amplitude=shake*(1-(state?.readFocus || 0));
+      camera.position.x += (rand() - 0.5) * amplitude;
+      camera.position.y += (rand() - 0.5) * amplitude;
     }
     camera.updateMatrixWorld();
     if (home) {
@@ -896,6 +909,11 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       ship.rotation.set(-0.103, state.tilt * -0.14, -state.tilt * 0.59, 'YXZ');
       ship.scale.setScalar((partner ? (state.lead.hp ? 0.364 : 0.205) : 0.482) * unit);
       if (partner && !state.lead.hp) ship.position.y = 0.25;
+    }
+    if(state?.readFocus){
+      const scale=pilotScale(state);
+      ship.scale.multiplyScalar(scale);
+      if (partner)mate.scale.multiplyScalar(scale);
     }
     if(state?.auto){
       for(let i=0;i<state.people.length;i++){
@@ -980,7 +998,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
         z = depth(slot[1]);
       o.position.set(x, 1.22 + sin(t * 2 + i) * 0.07, z);
       o.rotation.z = -state.tilt * 0.4;
-      o.scale.setScalar(0.43 * unit);
+      o.scale.setScalar(0.43 * unit * pilotScale(state));
       shadow(x, z, 0.78 * unit);
     }
     const b = state?.boss;
@@ -1001,10 +1019,11 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       boss.visible = !!b && b.hp > 0 && i === area;
       if (!boss.visible) continue;
       const x = b.x * width,
-        z = depth(b.z);
+        z = depth(carrierDepth(state));
       const closeTarget=state.auto && b.z<.3;
       boss.position.set(x, closeTarget ? 1.33 + sin(t*2)*.10 : 1.78 + sin(t * 2) * 0.19, z);
       boss.scale.setScalar(unit * (b.frigate ? .724 : closeTarget ? .77 : 1.11) * (1 + (b.transition || 0) * .124));
+      if (closeTarget && state.pair && state.answerMode==='fly') boss.scale.multiplyScalar(1-.45*state.readFocus);
       for (let j = 0; j < boss.plating.length; j++) {
         const p = boss.plating[j];
         p.visible = j >= (b.phase || 0);
@@ -1038,15 +1057,20 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
         o.scale.setScalar(0.87 + 0.17 * unit);
       }
     }
-    const lane=state?.challenge?.kind==='lane'?state.challenge:null;
-    const countLanes=lane?.card.list.length || 0;
-    for(let i=0;i<gates.length;i++){
-      const hoop=gates[i];hoop.visible=i<countLanes;
+    const lane=state?.lane;
+    for(let k=0;k<gates.length;k++){
+      const h=partner ? (k<4 ? state.lead : partner).lane : k<4 ? lane : null;
+      const hoop=gates[k], i=k%4;
+      hoop.visible=!!h && i<h.card.list.length;
       if(!hoop.visible)continue;
-      hoop.position.set(((i+.5)*2/countLanes-1)*width,.02,depth(lane.z));
-      hoop.scale.set(width/countLanes,unit*(lane.selected===i?1.15:1),1);
+      const span=gateHalfSpan(h,i);
+      if (span<.01) { hoop.visible=false;continue; }
+      const alpha=gateOpacity(h);
+      for (const m of gateMaterials[k>>2]) m.opacity=alpha;
+      hoop.position.set(gateX(h,i)*width,.02,depth(gateDepth(h,W,H)));
+      hoop.scale.set(width*span,unit*gateHeightScale(h,i,span),1);
     }
-    const gate = state?.gate?.detail ? null : state?.gate;
+    const gate = reading ? null : state?.gate;
     for (let i = 0; i < fences.length; i++) {
       const o = fences[i];
       o.visible = !!gate;
@@ -1098,17 +1122,17 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       ring.material.opacity = f * (0.4 + flashGain() * 0.6);
     }
     let count = 0;
-    if (state?.beam) {
+    if (!reading && state?.beam) {
       const r = state.beam / 0.24;
       at(shots, count++, state.beamX * width, 1.19, -6, 0.63 * r, 0.46 * r, 17, cyan);
       at(shots, count++, state.beamX * width, 1.26, -6, 0.21 * r, 0.27 * r, 17, white);
     }
-    if (state?.rivalShot?.place) {
+    if (!reading && state?.rivalShot?.place) {
       const q = state.rivalShot.place;
       at(shots, count++, q.x * width, 1.24, depth(q.z), 0.22, 0.22, 1.23, sun, pi / 2);
       at(shots, count++, q.x * width, 1.26, depth(q.z), 0.11, 0.12, 0.96, white, pi / 2);
     }
-    for (const p of state?.shots || empty) {
+    for (const p of reading ? empty : state?.shots || empty) {
       if (count >= 644) break;
       const x = p.x * width,
         z = depth(p.z),
@@ -1147,7 +1171,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     for (let i = 0; i < circuits.length; i++) {
       const c = circuits[i];
       c.life -= pace;
-      if (c.life <= 0) continue;
+      if (reading || c.life <= 0) continue;
       circuits[live++] = c;
       let x0 = c.a.x * width,
         z0 = depth(c.a.z),
@@ -1181,7 +1205,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       p.z += p.dz * pace;
       p.y += p.dy * pace;
       p.dy -= 12 * pace;
-      if (p.life <= 0 || p.y < 0) { sparks.push(p); continue; }
+      if (reading || p.life <= 0 || p.y < 0) { sparks.push(p); continue; }
       particles[n] = p;
       const size = p.r * p.life;
       at(bits, n++, p.x * width, p.y, p.z, size, size, size * 1.8, p.color, p.life * 9);
@@ -1211,10 +1235,24 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
         mark.style.transform = `translate3d(${((1 + V.x) * 0.5 * W).toFixed(1)}px,${((1 - V.y) * 0.5 * H).toFixed(1)}px,0)`;
     }
   }
+  // Use the active camera (including the cooperative viewport shift) for
+  // both labels and picking. The player and the doors are at different depths.
+  function projectLane(h) {
+    const z=depth(gateDepth(h,W,H)), unit=Math.min(1,ratio*1.08);
+    V.set(0,.02,z).project(camera);
+    const center=(1+V.x)*W*.5, bottom=(1-V.y)*H*.5;
+    V.set(0,2.28*unit,z).project(camera);
+    const top=(1-V.y)*H*.5;
+    V.set(width,1.12*unit,z).project(camera);
+    const half=(1+V.x)*W*.5-center;
+    V.set(width,1.1,depth(0)).project(camera);
+    return {center,half,top,bottom,pilotY:(1-V.y)*H*.5,pilotHalf:(1+V.x)*W*.5-center};
+  }
   return {
     draw,
     effect,
     resize,
+    projectLane,
     setQuality(q) {
       quality = q;
       resize();

@@ -106,3 +106,12 @@ try{
   const tampered=JSON.parse(get());tampered.classes[0].hangar.pilots[0].gear[0]=12;assert.throws(()=>restart.save(JSON.stringify(tampered)),/机库/);
 }finally{for(const name of ['随身班级.备份.json','随身班级.json'])try{unlinkSync(join(dir,name));}catch(e){if(e.code!=='ENOENT')throw e;}rmdirSync(dir);}
 console.log('PASS desktop portable class migration, backup, file conflict, rejection of invalid gear');
+// The supplied CSV and the download button label the optional ID differently.
+for(const header of ['学号（选填）','学号（可选）','学号','学生编号']) {
+  const data=splitRoster([['名单'],['班级',header,'学生姓名'],['一','001','甲'],['一','008','乙']],2,null);
+  assert.deepEqual(data.numbers,[['甲','001'],['乙','008']]);
+}
+assert.deepEqual(splitRoster([['姓名','联系电话'],['甲','138'],['乙','139']],2,null).numbers,[]);
+assert.deepEqual(splitRoster([['序号','姓名','班级'],['1','甲','一'],['2','乙','一']],2,null).groups,[['甲'],['乙']]);
+assert.throws(()=>splitRoster([['题目','正确答案','干扰项1'],['问题甲','对','错'],['问题乙','对','错']],2),/题库/);
+console.log('PASS optional IDs, extra columns, name column detection and wrong-template rejection');

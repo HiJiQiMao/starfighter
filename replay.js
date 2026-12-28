@@ -1,7 +1,7 @@
 // Deterministic flight input log, retained only until the report closes. Store physics steps at
 // original precision. Adjacent equal steps share a count, independent of the playback frame rate.
 import { Flight } from './flight.js';
-const commands = ['steer','answer','pulse'];
+const commands = ['steer','answer','pulse','takeLane','restoreAim','setReadPause','changeQuestion'];
 const pageSize = 1024, fields = 3, maxPages = 128;
 export class FlightTrace {
   constructor(levels, options) {

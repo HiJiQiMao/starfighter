@@ -46,7 +46,7 @@ def check(browser,gpu):
             tap('#teacherBtn',38);p.wait_for_timeout(110);geometry('#panel,#body,#modalActions')
             tap('[data-template="teach"]');tap('#lessonBank');p.locator('#courseFile').set_input_files(dict(name='long.csv',buffer=raw,mimeType='text/csv'))
             p.wait_for_function("el('#coursePreview').textContent.includes('可用 1 题')",polling=50)
-            tap(gold);tap(gold);run('challengeNow()');p.wait_for_timeout(270)
+            tap('#useOnce');tap(gold);run('challengeNow()');p.wait_for_timeout(270)
             geometry('#challenge,#teacherStrip,#answerGrid,#task');gap('#matchTop','#challenge');gap('#challenge','#teacherStrip')
             assert '题'*120 in p.locator('#task').inner_text()
             assert p.locator('#lessonReader').inner_text().count('题')>=120

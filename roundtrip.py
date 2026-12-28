@@ -14,7 +14,7 @@ with sync_playwright() as pw:
         return Path(file.value.path()).read_bytes()
     def upload(sel,data):p.locator(sel).set_input_files({'name':'edit.csv','mimeType':'text/csv','buffer':data})
     def load(data):
-        hit('#matchImport');upload('#fileBank',data);p.wait_for_function("()=>!document.querySelector('#modalActions .gold').disabled");hit('#modalActions .gold')
+        hit('#matchImport');upload('#fileBank',data);p.wait_for_function("()=>!document.querySelector('#modalActions .gold').disabled");hit('#useOnce')
     try:
         p.goto(url)
         p.evaluate('''()=>{let pre='nova.sunchase4.';localStorage.setItem(pre+'pilotBook',JSON.stringify({cash:321,levels:[2,null,-4,198],runs:[null,[],{},'bad'],best:[]}));localStorage.setItem(pre+'stars','{partial');localStorage.setItem(pre+'quality','"none"');localStorage.setItem('nova.sunchase3.pilotBook','preserve')}''');p.reload()

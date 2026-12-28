@@ -1,19 +1,20 @@
-"""Unzip the 7-file teacher package and play a normal-speed lesson offline.
+"""Check the offline lesson files contained in the main game archive.
 Pass --chrome for a second browser. Only the separate guide tests use a synthetic clock.
 """
 import sys, os, tempfile, json, zipfile, hashlib, time, io, csv
 from pathlib import Path
-from release import ROOT as root, NAME, PAGE, BUNDLE, TEACHER_FILES as files, TEACHER_BUNDLE, TEACHER_FOLDER
+from release import ROOT as root, NAME, PAGE, BUNDLE, TEACHER_FILES as files
 import guide_ui
 from playwright.sync_api import sync_playwright
-save=root/TEACHER_BUNDLE
-base=TEACHER_FOLDER+'/'
+save=root/BUNDLE
+base=NAME+'/'
+(root/'test-out').mkdir(exist_ok=True)
 dst=Path(tempfile.mkdtemp(prefix='teacher-check-',dir=root/'test-out'))
 print(dst,flush=True)
-with zipfile.ZipFile(root/BUNDLE) as master,zipfile.ZipFile(save) as z:
-    assert not z.testzip() and z.namelist()==[base+f for f in files]
-    for name in files:assert (root/name).read_bytes()==z.read(base+name)==master.read(NAME+'/'+name)
-    z.extractall(dst)
+with zipfile.ZipFile(save) as z:
+    assert not z.testzip()
+    for name in files:assert (root/name).read_bytes()==z.read(base+name)
+    z.extractall(dst,[base+name for name in files])
 work=dst/base
 assert len(list(x for x in work.rglob('*') if x.is_file()))==7
 os.chdir(work);guide_ui.url=(work/PAGE).as_uri();guide_ui.out=dst

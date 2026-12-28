@@ -323,3 +323,111 @@
  #app #battle[data-chart=damage][data-patrol=raid] #challenge #task {font-size:clamp(17px,4.5vw,22px);padding:.31em .14em}
  #app #battle[data-chart=damage][data-patrol=raid] #challenge .lock b {font-size:14px;padding:.22em 0}
 }
+
+/* Answer methods and duel rules use the same two-position control. */
+#app #panel .answerSetting {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5em;margin:.75em 0;color:#d5eafa;font-size:.95em}
+#app #panel .choiceSwitch {display:inline-flex;gap:4px;padding:4px;border-radius:13px;background:#031b33;border:1px solid #8ac4f035}
+#app #panel .choiceSwitch button {position:relative;display:inline-block;margin:0;min-width:0;width:auto;min-height:42px;padding:.47em .84em;border:1px solid transparent;background:none;color:#b2ccdf;font:inherit;font-weight:600;line-height:1.3;letter-spacing:0;white-space:nowrap;text-shadow:none;box-shadow:none;border-radius:9px;clip-path:none}
+#app #panel .choiceSwitch button[aria-pressed=true] {color:#062d39;background:#92f3e7;border-color:#b2fcf6;opacity:1;filter:none}
+#app #panel .choiceSwitch button:hover {border-color:#93f3e7}
+#app #panel .starPlan .answerSetting {margin:0;font-size:1em}
+#app .starPlan #starBank,#app .starPlan #starStudent {max-width:18em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:600px){
+  #app #panel .choiceSwitch button {padding:.42em .58em}
+  #app #panel .starPlan .answerSetting {width:100%}
+}
+#app #panel .answerSetting.duelRules {margin:.25em 0;padding:.35em 0;border-bottom:1px solid #83b3d737}
+#app #panel .duelRules small {width:100%;color:#ffdb9c;font-size:.94em}
+/* Independent columns keep the other pilot's touch targets still while one side scrolls or submits. */
+#app[data-squad=pair] #battle[data-patrol] #challenge.splitDuel:not([hidden]) {
+  --duel-top:max(14vh,90px);--duel-room:calc(100vh - var(--duel-top) - max(12vh,75px));
+  top:var(--duel-top);left:50%;transform:translateX(-50%);width:min(95vw,1540px);max-height:var(--duel-room);padding:.42em .65em .64em;
+  background:linear-gradient(125deg,#06162bf7,#102c49f5);border:1px solid #aaecff44;border-radius:17px;letter-spacing:0;
+  font:600 clamp(15px,2.19vmin,32px)/1.32 var(--hud);animation:none;overflow:auto;touch-action:pan-y;scrollbar-gutter:auto
+}
+#app[data-squad=pair] #battle #challenge.splitDuel :is(#task,#feedback){display:none}
+#app[data-squad=pair] #battle #challenge.splitDuel .timebar{margin:.13em auto .46em;width:100%}
+#app[data-squad=pair] #battle #challenge.splitDuel #answerGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:.65em}
+#app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .lock {--c:#ff9e87;display:flex;flex-direction:column;align-items:stretch;min-width:0;width:100%;max-width:none;max-height:calc(var(--duel-room) - 4.95em);padding:.32em .7em .69em;background:linear-gradient(#973e494f,#281e33ae);border-radius:.61em;border-top:3px solid var(--c);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;touch-action:pan-y}
+#app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .lock.u1{--c:#77dcff;background:linear-gradient(#12699163,#0f344c80)}
+#app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .lock>* {flex-shrink:0}
+#app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .lock b{color:var(--c);background:none;font:700 1em/1.33 var(--hud);padding:.11em;overflow-wrap:anywhere}
+#app #battle #challenge.splitDuel .sideQuestion {font:750 clamp(19px,3.4vmin,46px)/1.38 var(--hud);margin:.15em auto .4em;color:white;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;text-align:center}
+#app #battle #challenge.splitDuel .sideSolution {margin:0 auto .48em;padding:.25em .55em;border-radius:.5em;background:#061b32a6;color:#abf7de;font-size:1em;line-height:1.39;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+#app #battle #challenge.splitDuel .sideImage {max-width:100%;max-height:19vh;object-fit:contain;margin:0 auto .45em;border-radius:.52em}
+#app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .pickList {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.54em;margin-top:auto}
+#app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .pickList button {display:flex;align-items:center;justify-content:flex-start;gap:.53em;min-height:clamp(50px,7.5vh,92px);width:100%;min-width:0;grid-column:auto;font:700 clamp(17px,3vmin,36px)/1.34 var(--hud);text-align:left;clip-path:none;padding:.41em .54em;border-radius:.49em;touch-action:manipulation}
+#app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .pickList button:nth-child(3):last-child{grid-column:1/-1}
+#app #battle #challenge.splitDuel .pickList button span{overflow-wrap:anywhere;min-width:0;white-space:pre-wrap}
+#app #battle #challenge.splitDuel .pickList kbd{flex:none;border-radius:.27em;transform:none}
+#app #battle #challenge.splitDuel .lock .answerPad {padding:0;min-width:0;margin-top:auto}
+@media(max-width:720px){
+ #app[data-squad=pair] #battle[data-patrol] #challenge.splitDuel:not([hidden]) {--duel-top:max(14vh,96px);padding:.32em;width:99vw;font-size:14px}
+ #app[data-squad=pair] #battle #challenge.splitDuel #answerGrid {gap:.41em}
+ #app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .lock{padding:.25em .31em .48em}
+ #app #battle #challenge.splitDuel .sideQuestion {font-size:clamp(16px,4.2vmin,22px)}
+ #app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .pickList {grid-template-columns:1fr;gap:.43em}
+ #app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .pickList button {padding:.35em .27em;gap:.36em;min-height:45px;font-size:16px}
+ #app #battle #challenge.splitDuel .padRow {flex-wrap:wrap;gap:3px}
+ #app #battle #challenge.splitDuel .padRow button {flex:1 0 16%;padding:.08em}
+ #app #battle #challenge.splitDuel .padActions {display:grid;grid-template-columns:1fr 1fr}
+ #app #battle #challenge.splitDuel .padActions button {padding:.2em .1em}
+ #app #battle #challenge.splitDuel .padField {padding:.3em .15em}
+ #app #battle #challenge.splitDuel .padOptions button {padding:.25em;gap:.2em}
+}
+@media(max-height:510px) and (orientation:landscape) {
+ #app[data-squad=pair] #battle[data-patrol] #challenge.splitDuel:not([hidden]) {--duel-top:59px;--duel-room:calc(100vh - 118px);padding:.28em .43em;font-size:13px}
+ #app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .lock {padding:.08em .32em .35em;max-height:calc(var(--duel-room) - 3.8em)}
+ #app #battle #challenge.splitDuel .sideQuestion {font-size:16px;margin:.13em auto .23em}
+ #app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .pickList {grid-template-columns:repeat(2,minmax(0,1fr));gap:.35em}
+ #app[data-squad=pair] #battle #challenge.splitDuel #answerGrid .pickList button {padding:.18em .32em;font-size:15px;min-height:37px}
+}
+/* Show the selected file beside the launch button, even after a reload. */
+#app #home #actionRow #bankBtn {min-width:0;overflow:hidden;padding:0 .35em}
+#app #home #actionRow #bankBtn em {position:static;flex:none}
+#app #home #actionRow #bankBtn .bankDisplay {display:flex;flex-flow:column;font-size:1em;letter-spacing:normal;min-width:0;color:#e5f2ff;line-height:1.13;text-align:left}
+#app #home #actionRow #bankBtn .bankDisplay b {line-height:1.15}
+#app #home #activeBank {font-size:.79em;color:#95f9e9;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#app #home #brand #offlineCopy {color:#b1faf5;pointer-events:auto;display:inline-flex;align-items:center;min-height:2.33em;font-size:.91em;border:1px solid #9bf7ed7d;background:#07315287;border-radius:.55em;padding:.32em .7em;cursor:pointer}
+#app #home #brand:has(#offlineCopy:not([hidden])) :is(i,b) {display:none}
+#app #home #brand #offlineCopy:hover {background:#204966;color:white}
+#app #panel .bankNote,#app #panel .readyBank span,#app #panel #lessonBank b,#app #body .bankShelf b {overflow-wrap:anywhere;white-space:normal;min-width:0;line-height:1.36}
+#app #panel .bankNote {margin:.5em 0;color:#a1f4e3;font-size:.92em}
+#app #panel .mineHead {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.34em;margin:.28em 0}
+#app #panel .mineFilter {display:inline-flex;align-items:center;gap:.45em;min-height:40px;font:600 .94em/1.35 var(--hud);color:#c9e6f9;cursor:pointer}
+#app #panel .mineFilter input {accent-color:#88e5d9;width:1.18em;height:1.18em;margin:0}
+#app #panel .myBanks {display:grid;gap:.36em;margin:.33em 0 .72em;max-height:12.6em;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#app #panel .personalBank {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.38em;padding:.63em .78em;min-height:46px;background:#142f4b;color:#e3f4ff;border:1px solid #87a4c560;border-radius:.51em;font-size:1em;text-align:left;line-height:1.33}
+#app #panel .personalBank span {overflow-wrap:anywhere;min-width:0}
+#app #panel .personalBank small {font-size:.86em;color:inherit}
+#app #panel .personalBank[aria-pressed=true],#app #panel .personalBank:hover {background:#134658;color:#a3fff0;border-color:#89eddc}
+#app #panel .upload:has(#fileBank) {position:relative;overflow-wrap:anywhere;line-height:1.5;min-height:46px;display:grid;place-items:center}
+#app #panel .upload:focus-within {outline:2px solid #ffda8d;outline-offset:3px}
+#app #panel .upload:hover {border-color:#8feddf;color:#a0fff3}
+#app #panel .upload #fileBank {position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;cursor:pointer}
+#app #panel #keepCourse,#app #panel #importKeep {margin:.55em 0 .35em;color:#b9e1fb;line-height:1.45}
+#app #modal[data-screen=local] #modalActions button {letter-spacing:0;padding-inline:.52em;white-space:nowrap}
+#app .guideStrip {flex-wrap:wrap}
+@media(max-width:640px){
+ #app #home:has(#offlineCopy:not([hidden])) .crest {visibility:hidden}
+ #app #home #brand #offlineCopy {position:absolute;left:0;top:100%;padding:.24em .64em;font-size:12px}
+ #app #modal[data-screen=local] #modalActions {gap:.25em}
+ #app #modal[data-screen=local] #modalActions button {font-size:clamp(12px,3.5vw,16px);min-width:0;flex:auto;padding-inline:.24em}
+}
+/* Separate targets prevent deleting a bank from also selecting it. */
+#app #panel .bankLine {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:.42em;min-width:0}
+#app #panel .bankShelf .bankLine {grid-column:1/-1}
+#app #panel .bankLine button {min-width:0;min-height:45px}
+#app #panel .bankLine .deleteBank {padding:.46em .73em;min-width:52px;color:#ffc1b8;border:1px solid #ea918447;border-radius:.54em;background:#622b3a47;font:600 .92em/1.25 var(--hud);letter-spacing:0;text-align:center;white-space:nowrap;clip-path:none}
+#app #panel .bankLine .deleteBank:is(:hover,:focus-visible) {border-color:#ffa996;background:#652e40;color:white}
+#app #panel .removeNotice {overflow-wrap:anywhere}
+#app #panel .removeNotice p {font-size:1.05em;line-height:1.55}
+#app #panel .removeNotice p+p {color:#97f4e5}
+#app #panel .removeNotice small {line-height:1.53;color:#c5d9ee}
+#app #panel:has(.removeNotice) #modalActions .gold {background:#feb09e;color:#421822}
+#app #panel .swapPrompt {display:flex;align-items:center;flex-wrap:wrap;gap:.72em;color:#bde3f5;font-size:.94em;margin:.72em 0}
+#app #panel #changeQuestion {background:#164758;color:#bdfff0;border:1px solid #76d2c8;border-radius:.48em;padding:.5em 1.1em;min-height:44px;font:700 1.03em var(--hud);letter-spacing:.04em}
+#app #panel #changeQuestion:is(:hover,:focus-visible){background:#216575;color:white}
+#app #modal:is([data-screen=quiz],[data-screen=local]) #panel {display:flex;flex-direction:column;overflow:hidden}
+#app #modal:is([data-screen=quiz],[data-screen=local]) #body {overflow:auto;min-height:0;padding:2px 5px;margin:0 -5px;touch-action:pan-y;scrollbar-width:thin}
+#app #modal:is([data-screen=quiz],[data-screen=local]) #modalActions {flex:none}

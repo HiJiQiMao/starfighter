@@ -38,7 +38,7 @@ with sync_playwright() as pw:
     run("localStorage.setItem('nova.sunchase4.voyage.v1',JSON.stringify({version:1,stars:Array.from({length:99},(_,i)=>3-i%3)}))")
     reopen();hit('#quickVoyage')
     run("el('#starSector').value=6;el('#starSector').dispatchEvent(new Event('change'));advance(5)")
-    hit('[data-stage="61"]');hit('[data-voyage=quiz]');shot('voyage')
+    hit('[data-stage="61"]');hit('[data-voyage=quiz]');hit('[data-answer-mode=fly]');shot('voyage')
     run("ui('#starLaunch');until(()=>!el('#tactics').hidden,600);advance(39)")
     assert not page.locator('#tactics').is_hidden()
     shot('gates')

@@ -179,7 +179,8 @@ export function flightMotion(scene, canvas, ships, glow) {
       startSize.copy(ship.scale);
     } else {
       if (lastHome) departure = quiet || !startSize.x ? 1 : 0;
-      departure = cap(departure + dt * 1.02);
+      // An immediate first question must never freeze the camera mid-launch.
+      departure = state.state === 'question' || state.challenge ? 1 : cap(departure + dt * 1.02);
       if (departure < 1) {
         const f = smooth(departure),
           turn = 1 - Math.pow(1 - departure, 2.21);
@@ -246,7 +247,7 @@ export function flightMotion(scene, canvas, ships, glow) {
     const fast = !!(state?.over || state?.prism || state?.pulseFlash);
     for (let i = 0; i < 4; i++) {
       const active = i < 2 ? ship : partner ? ship2 : null;
-      const enabled = !home && active && departure === 1 && !quiet;
+      const enabled = !home && active && departure === 1 && !quiet && state.readFocus!==1;
       if (enabled) {
         const sign = i % 2 ? -1 : 1;
         const id = i < 2 ? pilot : state.partner;
@@ -257,14 +258,14 @@ export function flightMotion(scene, canvas, ships, glow) {
       drifts[i](
         pace,
         enabled ? offset : null,
-        fast ? 0.92 : 0.31 + Math.min(0.42, Math.abs(state?.tilt || 0) * 0.6),
+        (fast ? 0.92 : 0.31 + Math.min(0.42, Math.abs(state?.tilt || 0) * 0.6))*(1-(state?.readFocus || 0)),
         fast ? 18 : 11,
       );
     }
-    lines.visible = !home && !quiet && (fast || departure < 1 || state.state === 'run');
+    lines.visible = !home && !quiet && state.readFocus!==1 && (fast || departure < 1 || state.state === 'run');
     if (lines.visible) {
       dive += pace * (fast ? 42 : 24);
-      lines.material.opacity = fast ? 0.52 : 0.083 + 0.31 * (1 - departure);
+      lines.material.opacity = (fast ? 0.52 : 0.083 + 0.31 * (1 - departure))*(1-(state.readFocus || 0));
       for (let i = 0; i < params.length; i++) {
         const { x, y, shift } = params[i],
           z = ((dive + shift) % 27) - 18,

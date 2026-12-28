@@ -41,15 +41,20 @@ with sync_playwright() as pw:
         run('challengeNow()');assert run('second()')==18
         reload();run("ui('#quickTeam');gold();challengeNow();advance(1,2550)");assert run('second()')==10
         print('PASS separate settings, launch timing, real seconds, auto pause and full next question',flush=True)
-        reload();run("ui('#quickVoyage');ui('[data-stage=\"1\"]');ui('[data-voyage=quiz]');ui('#starLaunch');until(()=>!el('#energyGates').hidden,180)")
+        reload();run("ui('#quickVoyage');ui('[data-stage=\"1\"]');ui('[data-voyage=quiz]');ui('[data-answer-mode=fly]');ui('#starLaunch');until(()=>!el('#energyGates').hidden,180)")
         assert run('gateSec()')==12
         run('advance(1,2005)');assert run('gateSec()')==10
         run('advance(1,3100)');assert p.locator('#modal').is_visible()
         run('gold();advance(1,20)');assert run('gateSec()')==10
         run('advance(3,3000);advance(1,930)');assert run('gateSec()')==1
         run('''(()=>{const answer=correct[el('#tacticPrompt').textContent];const b=[...document.querySelectorAll('[data-lane]')].find(b=>b.lastElementChild.textContent===answer);b.click();advance(1,260)})()''')
-        assert '穿门成功' in p.locator('#tacticFeedback').inner_text()
-        reload();run("ui('#quickVoyage');ui('[data-stage=\"1\"]');ui('[data-voyage=quiz]');ui('#starLaunch');until(()=>!el('#energyGates').hidden,180)")
+        # The final 45 ms is enough to lock the requested gate. Keep a full
+        # crossing instead of teleporting to the other side at the deadline.
+        assert p.locator('#energyGates').get_attribute('data-locked')=='true'
+        assert run('gateSec()')==1 and p.locator('#tacticFeedback').is_hidden()
+        run('advance(1,170)');assert p.locator('#energyGates').is_visible()
+        run('advance(1,20)');assert '穿门成功' in p.locator('#tacticFeedback').inner_text()
+        reload();run("ui('#quickVoyage');ui('[data-stage=\"1\"]');ui('[data-voyage=quiz]');ui('[data-answer-mode=fly]');ui('#starLaunch');until(()=>!el('#energyGates').hidden,180)")
         # Steer to the opposite edge, then let the next frame arrive later than the dash.
         run("""(()=>{const answer=correct[el('#tacticPrompt').textContent],buttons=[...document.querySelectorAll('[data-lane]')];
         const choice=buttons.find(b=>b.lastElementChild.textContent===answer),side=buttons.indexOf(choice)<buttons.length/2?'KeyD':'KeyA';

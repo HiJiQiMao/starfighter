@@ -1,4 +1,5 @@
 import { labels, answerText } from './questions.js';
+import { laneCenter, gateX, gateColors } from './lanes.js';
 import { createAnswerPad, setFigure } from './answer-pad.js';
 const $=id=>document.getElementById(id);
 export function createTacticalHud({bind,send,active}){
@@ -6,7 +7,7 @@ export function createTacticalHud({bind,send,active}){
   const label=$('tacticLabel'),question=$('tacticPrompt'), clock=$('tacticClock'), help=$('tacticHelp');
   const flash=$('tacticFeedback'), span=$('tacticTime');
   let current=null, pad=null, previousSecond=-1, previousSide=-2, lastBanner=null;
-  let oldScale=0,oldY=0,oldWidth=0;
+
   const buttons=[];
   function clear(){
     if(current){
@@ -19,19 +20,19 @@ export function createTacticalHud({bind,send,active}){
   }
   function open(g,h,card,kind,playback){
     clear();current=h;previousSecond=-1;previousSide=-2;
-    oldY=oldScale=oldWidth=0;
     const row=card.q.row;
     $('flight').dataset.tactic=kind;
     root.hidden=false;
     const lane=kind==='lane';
     root.dataset.type=card.kind;
     root.dataset.picture=row[7]?'yes':'no';
-    const mode=lane?'能量门':kind==='classic'?'强化补给':h.target?.kind==='boss'?'母舰破盾':'精英拦截';
+    const mode=lane?'战机穿门':kind==='choice'?'直接点选':kind==='classic'?'强化补给':h.target?.kind==='boss'?'母舰破盾':'精英拦截';
     label.textContent=`${mode}　${g.turn}/${g.questionTotal || 6}　·　${labels[card.kind]}`;
     question.textContent=row[0];setFigure(figure,row[7]);
-    help.textContent=lane?'左右移动穿门　·　点选或数字键可冲刺':kind==='classic'?'答对领取强化':'慢动作　·　答对发射星穹重炮';
+    help.textContent=lane?'点答案或门即可穿过，也可拖动后松手'
+      :kind==='choice'?'点选答案，或按对应数字键':kind==='classic'?'答对领取强化':'答对发射星穹重炮';
     if(lane){
-      ports.hidden=false;
+      ports.hidden=false;delete ports.dataset.locked;
       ports.style.setProperty('--count',card.list.length);
       ports.dataset.size=card.list.some(v=>v.length>7)?'long':'short';
       for(const [i,text] of card.list.entries()){
@@ -39,14 +40,14 @@ export function createTacticalHud({bind,send,active}){
         const key=document.createElement('kbd');key.textContent=String(i+1);
         const content=document.createElement('span');content.textContent=text;
         b.append(key,content);b.setAttribute('aria-label',`第 ${i+1} 道门，${text}`);
-        bind(b,()=>{if(active() && g.challenge===h)send('takeLane',i);});
+        bind(b,()=>{if(active() && g.lane===h)send('takeLane',i);});
         ports.append(b);buttons.push(b);
       }
     }else{
       bank.hidden=false;
-      const action=kind==='shield'?'charge':'answer';
-      pad=createAnswerPad(bank,card,{bind,readOnly:playback,submit:value=>{
-        if(!active() || (kind==='shield'?g.challenge:g.gate)!==h)return;
+      const action=kind==='classic'?'answer':'charge';
+      pad=createAnswerPad(bank,card,{bind,numbered:true,readOnly:playback,submit:value=>{
+        if(!active() || (kind==='classic'?g.gate:g.challenge)!==h)return;
         send(action,value);
         pad?.lock(true,value);
       }});
@@ -54,7 +55,7 @@ export function createTacticalHud({bind,send,active}){
     root.scrollTop=0;
   }
   function render(g,playback){
-    const h=g.challenge||(g.state==='question' && g.gate?.detail ? g.gate : null);
+    const h=g.challenge||g.lane||(g.state==='question' && g.gate?.detail ? g.gate : null);
     if(!h){
       if(current)clear();
       if(g.banner!==lastBanner){
@@ -63,7 +64,7 @@ export function createTacticalHud({bind,send,active}){
           const {ok,kind,timeout,row}=lastBanner;
           flash.classList.toggle('miss',!ok);
           const title=document.createElement('strong');
-          title.textContent=ok?(kind==='shield'?'护盾击碎　·　重炮命中':'穿门成功　·　超频强化'):
+          title.textContent=ok?(kind==='shield'?'护盾击碎　·　重炮命中':kind==='choice'?'答对了　·　超频强化':'穿门成功　·　超频强化'):
             `${timeout?kind==='lane'?'错过能量门':'时间到':'再试一次'}　·　正解 ${answerText(row)}`;
           flash.append(title);
           if(!ok && row[5]){
@@ -84,21 +85,32 @@ export function createTacticalHud({bind,send,active}){
       previousSide=h.selected;
       for(const [i,b] of buttons.entries())b.setAttribute('aria-pressed',String(i===h.selected));
     }
-    // Keep text legible even at the horizon. The feet of each arch follow the
-    // actual perspective projection in both renderers. Only composite transforms animate.
-    const w=innerWidth,vh=innerHeight, half=Math.min(w*.351,vh*.464);
-    const width=Math.floor(Math.min(.968*w,Math.max(half*2.04,card.list.length*Math.min(189,w*.22))));
-    const scale=1-Math.min(.18,Math.max(0,(width-card.list.length*111)/width))*h.z;
-    const y=Math.round(vh*(.339+.304*(1-h.z)/(1+.85*h.z)));
-    if(width!==oldWidth){ports.style.width=width+'px';oldWidth=width;}
-    if(y!==oldY || scale!==oldScale){ports.style.transform=`translate3d(-50%,${y}px,0) scale(${scale.toFixed(4)})`;oldY=y;oldScale=scale;}
+    if(h.locked>=0 && ports.dataset.locked!=='true'){
+      ports.dataset.locked='true';
+      for(const b of buttons)b.disabled=true;
+      help.textContent=`正在穿过第 ${h.locked+1} 道门`;
+    }
   }
   function key(e){
     if(!current || !active() || e.code==='Escape')return false;
     if(current.kind==='lane'){
+      if(e.code==='KeyP' || e.code==='Tab')return false;
+      const count=current.card.list.length;
       const m=/^(?:Digit|Numpad)([1-4])$/.exec(e.code);
-      if(!m)return false;
-      e.preventDefault();if(!e.repeat)send('takeLane',Number(m[1])-1);return true;
+      const dir=['ArrowLeft','KeyA'].includes(e.code)?-1:['ArrowRight','KeyD'].includes(e.code)?1:0;
+      const confirm=['Enter','Space','NumpadEnter'].includes(e.code);
+      if(!dir && !m && !confirm)return false;
+      e.preventDefault();
+      if(e.repeat || current.locked>=0)return true;
+      if(m)send('takeLane',Number(m[1])-1);
+      else if(confirm)send('takeLane',current.selected);
+      else {
+        const initial=dir<0?Math.floor((count-1)/2):Math.ceil((count-1)/2);
+        const next=current.selected<0?initial:Math.min(count-1,Math.max(0,current.selected+dir));
+        send('steer',laneCenter(next,count));
+        help.textContent='左右键切换航道，按回车或空格穿门';
+      }
+      return true;
     }
     if(e.code==='KeyP' && current?.card?.kind!=='spell' && current?.detail?.kind!=='spell')return false;
     if(e.target?.matches?.('button') && ['Enter','Space','NumpadEnter'].includes(e.code))return false;
@@ -106,4 +118,47 @@ export function createTacticalHud({bind,send,active}){
     return true;
   }
   return {render,key,clear};
+}
+
+// The gate letters mirror the visible shortcuts, including the two-key variant.
+// Reposition only on a new question, viewport or renderer. No per-frame layout.
+export function createLaneSigns(root) {
+  const seats=[{},{}];
+  function render(world,state,seat,h) {
+    const cache=seats[seat];
+    if(!h || h.locked>=0) {
+      if (cache.lane) { cache.node.remove(); cache.lane=null; }
+      return;
+    }
+    if (cache.lane!==h || cache.width!==innerWidth || cache.height!==innerHeight || cache.world!==world) {
+      cache.node?.remove();
+      const node=document.createElement('div');
+      const keys=document.querySelectorAll(state.pair?`.u${seat} .laneList kbd`:'#energyGates kbd');
+      if (keys.length!==h.card.list.length) return;
+      const view=world.projectLane(h,state);
+      const gap=view.half*h.half*2/keys.length;
+      const size=Math.min(gap*.72, Math.max(16,Math.min(34,innerHeight*.035)));
+      const edge=$(state.pair?'challenge':'tactics').getBoundingClientRect().bottom;
+      const y=Math.max(edge+size*.5+3,view.top+(view.bottom-view.top)*.49);
+      if (y+size*.5<view.bottom && size>=12) {
+        node.style.top=y+'px';node.style.fontSize=size+'px';
+        keys.forEach((key,i)=>{
+          const tag=document.createElement('i');
+          tag.style.left=(view.center+gateX(h,i)*view.half)+'px';
+          tag.style.setProperty('--gate',gateColors[i]);
+          tag.textContent=key.textContent;node.append(tag);
+        });
+      }
+      root.append(node);
+      Object.assign(cache,{node,lane:h,world,width:innerWidth,height:innerHeight,selected:-2});
+    }
+    if (cache.selected!==h.selected) {
+      cache.selected=h.selected;
+      for(const [i,tag] of [...cache.node.children].entries())tag.classList.toggle('aimed',i===h.selected);
+    }
+  }
+  return (world,state)=>{
+    render(world,state,0,state?.pair?state.lead.lane:state?.lane);
+    render(world,state,1,state?.second?.lane);
+  };
 }

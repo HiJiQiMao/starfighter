@@ -91,7 +91,7 @@ export function editNumbers({groups,numbers,apply,error}){
   };
   $('body').scrollTop=0;
 }
-export function chooseStudent({show,shelf,ref,back,onPick,manage,free='使用系统战机',title='选择飞行员',exclude=null}){
+export function chooseStudent({show,shelf,ref,back,onPick,manage,free='使用系统战机',title='选择飞行员',exclude=null,classUid}){
   const items=shelf.privateItems;
   show('ACADEMY  /  PILOTS',title,`<div class="pilotPicker">
     ${items.length?`<label>班级<select id="studentClass"></select></label><label>按姓名或学号查找<input id="studentFind" type="search" autocomplete="off" maxlength="32" placeholder="输入姓名或学号"></label><label>学生<select id="studentPilot" size="5"></select></label><div id="pickedCraft"></div>`:
@@ -106,7 +106,7 @@ export function chooseStudent({show,shelf,ref,back,onPick,manage,free='使用系
   function choose(){if(selected)onPick(selected);}
   if(!items.length)return;
   const group=$('studentClass'),pilot=$('studentPilot'),query=$('studentFind');
-  fillOptions(group,items.map((c,i)=>[i,c.title]),Math.max(0,items.findIndex(c=>c.hangar.uid===ref?.uid)));
+  fillOptions(group,items.map((c,i)=>[i,c.title]),Math.max(0,items.findIndex(c=>c.hangar.uid===(classUid || ref?.uid))));
   function showPilot(){
     const item=items[+group.value],p=item.hangar.pilots.find(s=>s.no===pilot.value);
     selected=refFor(item,p);confirm.disabled=!selected;

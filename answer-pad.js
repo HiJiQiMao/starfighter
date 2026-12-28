@@ -12,10 +12,11 @@ function add(root,name,cls='',text=''){
   return node;
 }
 const connect=(node,fn)=>{node.onclick=fn;};
-export function createAnswerPad(root,question,{submit,bind=connect,side=0,name='',readOnly=false}={}) {
+export function createAnswerPad(root,question,{submit,bind=connect,side=0,name='',readOnly=false,numbered=false}={}) {
   const {list,kind,typed}=question, row=question.q.row;
   let disabled=readOnly, showing=false, locked=false;
   const tokens=[], options=[];
+  const shortcut=i=>numbered?String(i+1):String.fromCharCode(65+i);
   const controls=[];
   let entry, preview, confirm, undo, reset, warning;
   const write=(parent,label,action,cls='')=>{
@@ -67,7 +68,7 @@ export function createAnswerPad(root,question,{submit,bind=connect,side=0,name='
       for(let i=0;i<options.length;i++){
         const pos=tokens.indexOf(i);
         options[i].setAttribute('aria-pressed',String(pos>=0));
-        options[i].firstElementChild.textContent=pos<0?String.fromCharCode(65+i):kind==='order'?String(pos+1):'✓';
+        options[i].firstElementChild.textContent=pos<0?shortcut(i):kind==='order'?String(pos+1):'✓';
       }
     }
     const empty=entry?!entry.value:!tokens.length;
@@ -104,7 +105,7 @@ export function createAnswerPad(root,question,{submit,bind=connect,side=0,name='
     for(const [i,value] of list.entries()){
       const b=write(zone,'',()=>token(i));
       b.dataset.token=i;
-      add(b,'kbd','',String.fromCharCode(65+i));add(b,'span','',value);
+      add(b,'kbd','',shortcut(i));add(b,'span','',value);
       b.setAttribute('aria-label',name+' '+(i+1)+' '+value);
       options.push(b);
     }
@@ -139,7 +140,7 @@ export function createAnswerPad(root,question,{submit,bind=connect,side=0,name='
     if(e.key==='Enter' || e.code==='NumpadEnter'){if(!e.repeat)commit();}
     else if(e.key==='Backspace')backspace();
     else if(entry && e.key?.length===1 && (kind==='spell'||/^[0-9.\-+]$/.test(e.key))){if(!e.repeat)insert(e.key);}
-    else if(!entry && /^[1-6]$/.test(e.key)){if(!e.repeat)token(+e.key-1);}
+    else if(!entry && (/^[1-6]$/.test(e.key) || /^(Digit|Numpad)[1-6]$/.test(e.code))){if(!e.repeat)token(Number(e.code?.at(-1)||e.key)-1);}
     else return false;
     e.preventDefault();return true;
   }

@@ -3,10 +3,28 @@
 const pi=Math.PI;
 const clamp=x=>Math.max(0,Math.min(1,x));
 const trail=['#ff9e42','#48efff','#99c9ff'];
+// Reading flight has its own scenery clock. The next encounter, score, hull,
+// buffs and answer deadline stay independent of time spent looking at a card.
+export const sceneClock = g => g.time+(g.readingTime || 0);
+// Make room above the doors for the co-op carrier. Its hull, laser endpoint
+// and hit effect follow the same depth throughout the return to combat.
+export function carrierDepth(g) {
+  const b=g.boss;
+  if (!g.auto || g.mode!=='coop' || g.answerMode!=='fly') return b.z;
+  return b.z+.32*g.readFocus*g.readFocus;
+}
+export function cruiseReading(g,dt) {
+  const step=Math.min(.1,Math.max(0,dt))*(g.motionScale ?? 1);
+  g.road+=step*.38;
+  // Enemy paths use time in solo. Keep the cosmetic clock independent.
+  if (g.pair) g.time+=step;
+  else g.readingTime=(g.readingTime || 0)+step;
+}
 export function advancePatrol(g,dt){
   if(!(dt>0))return;
-  const scene=g.sceneTime+=Math.min(dt,.1);
-  g.road+=Math.min(dt,.1)*.31;
+  const forward=Math.min(dt,.1)*(g.motionScale ?? 1);
+  const scene=g.sceneTime+=forward;
+  g.road+=forward*.31;
   g.time=scene;
   const b=g.boss,attack=g.attack;
   if(b?.hp){
@@ -19,18 +37,19 @@ export function advancePatrol(g,dt){
       attack.impacted=true;
       if(g.mode==='duel'){
         for(let i=0;i<2;i++)if(attack.hit[i])g.signal('boom',{x:g.members[1-i].x,z:0,kind:'fly'});
-      }else if(b?.hp)g.signal('boom',{x:b.x,z:b.z,kind:'tank'});
+      }else if(b?.hp)g.signal('boom',{x:b.x,z:carrierDepth(g),kind:'tank'});
     }
     if(attack.age>=1.16)g.attack=null;
   }
   const active=g.people;
   for(let i=0;i<active.length;i++){
     const p=active[i], side=i?1:-1, triggered=attack?.hit[i];
+    if (p.lane || (g.state==='question' && p.answer!==null)) continue;
     const t=triggered?clamp(attack.age/.92):0;
     const leap=Math.sin(pi*t);
     const drift=scene*1.23+i*2.41;
     const seek=g.pair?side*(.61+.089*Math.sin(drift)-leap*.119):(g.mode==='raid'?.212:.298)*Math.sin(scene*.94);
-    p.tilt=p.hp?.29*Math.cos(drift)*side:0;
+    p.tilt=p.hp?.29*Math.cos(drift)*side*(1-g.readFocus):0;
     if(p.hp)p.x+=(seek-p.x)*(1-Math.exp(-Math.min(dt,.1)*6));
     // The classroom control strip and the lower cards leave less vertical
     // space during a race. Keep the roll and use a shorter forward lunge.
@@ -55,12 +74,25 @@ function beam(segment,x,z,tx,tz,thickness,color){
 }
 // Both renderers project identical world coordinates. A direct hit follows a
 // curved approach, two simultaneous answers converge on one central heavy beam.
+export function cruiseEffects(g,segment){
+  const n=g.pair?2:1;
+  for(let i=0;i<n;i++){
+    const actor=g.pair?g.people[i]:g;
+    if (!actor.hp) continue;
+    const tip=g.boss?.x ?? actor.x*.52;
+    for (let j=0;j<3;j++) {
+      const t=(sceneClock(g)*1.3+j/3)%1, end=t+.06;
+      segment(actor.x+(tip-actor.x)*t,t,actor.x+(tip-actor.x)*end,end,.05,i?'#63defa':'#ffd078',1.24);
+    }
+  }
+}
 export function patrolEffects(g,segment){
-  const b=g.boss,a=g.attack,ps=g.people;
+  if (g.state==='question' && (g.readPause || g.answerMode==='fly')) return;
+  const b=g.boss,a=g.attack,ps=g.people,core=b?carrierDepth(g):1;
   for(let i=0;i<ps.length;i++){
     const p=ps[i];if(!p.hp)continue;
     const tint=g.pair?i?'#4ddfff':'#ff6657':trail[p.hero],side=i?1:-1;
-    const z=(p.dive||0)*.081,tx=b?.hp?b.x:g.pair?side*.25:0,tz=b?.hp?b.z:1;
+    const z=(p.dive||0)*.081,tx=b?.hp?b.x:g.pair?side*.25:0,tz=b?.hp?core:1;
     for(let j=0;j<3;j++){
       const t=(g.sceneTime*1.15+j/3)%1;
       const x=p.x+(tx-p.x)*t;
@@ -70,12 +102,12 @@ export function patrolEffects(g,segment){
     const f=clamp(a.age/1.12), width=.054+.11*Math.sin(pi*f);
     if(a.type==='sync'){
       beam(segment,p.x,z,0,.14,width,tint);
-      if(!i)beam(segment,0,.14,b.x,b.z+.12,width*2.2,'#61eefe');
+      if(!i)beam(segment,0,.14,b.x,core+.12,width*2.2,'#61eefe');
       continue;
     }
     const target=b?.hp||b?.downTurn===a.turn;
     const endX=a.type==='duel'?ps[1-i].x:target?b.x:0;
-    const endZ=a.type==='duel'?.012:target?b.z:.96;
+    const endZ=a.type==='duel'?.012:target?core:.96;
     if(a.type==='rescue'){
       beam(segment,p.x,z,ps[1-i].x,.015,width*.8,'#5afaba');
     }

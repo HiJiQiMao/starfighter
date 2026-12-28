@@ -16,8 +16,11 @@ window.gold=()=>ui('#modalActions .gold');
 window.selectStudent=no=>{pick('#studentPilot',no);gold();advance()};
 window.bindPair=(mode='duel')=>{begin(mode);if(!el('#autoPatrol').checked)ui('#autoPatrol');ui('[data-seat="0"]');selectStudent('ID01');ui('[data-seat="1"]');if([...el('#studentPilot').options].some(o=>o.value==='ID01'))throw Error('repeated seat');selectStudent('ID02');pick('#rounds','4');advance()};
 window.lock=(...ok)=>{
-  challengeNow();const value=correct[el('#task').textContent];if(!value)throw Error('no answer');
-  const buttons=[...document.querySelectorAll('#answerGrid .lock')].map((card,i)=>[...card.querySelectorAll('button')].find(e=>(e.querySelector('span')?.textContent===value)===ok[i]));
+  challengeNow();
+  const buttons=[...document.querySelectorAll('#answerGrid .lock')].map((card,i)=>{
+    const value=correct[(card.querySelector('.sideQuestion') || el('#task')).textContent];if(!value)throw Error('no answer');
+    return [...card.querySelectorAll('button')].find(e=>(e.querySelector('span')?.textContent===value)===ok[i]);
+  });
   for(const b of buttons){if(!b||b.disabled)throw Error('bad answer');b.click();}advance();
 };
 window.reportNow=()=>until(()=>!!el('#refit')||!el('#modal').hidden,140);

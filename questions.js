@@ -5,6 +5,8 @@ const tokenKinds = new Set(['multi','order']);
 export const requiresInput = row => keyboardKinds.has(kindOf(row)) || tokenKinds.has(kindOf(row));
 export const answerText = row => tokenKinds.has(kindOf(row)) ? schema.parts(row[1]).join(kindOf(row)==='order'?' → ':'、') : row[1];
 export const studentText = (row,raw) => raw==null ? null : tokenKinds.has(kindOf(row)) ? String(raw).split('|').join(kindOf(row)==='order'?' → ':'、') : String(raw);
+// Formatting differences do not make two prompts distinct for a redraw or a duel.
+export const promptKey = item => item.row[0].normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
 export function canFly(row){
   return !row[7] && !requiresInput(row) && !/[\r\n]/.test(row[0]) && row[0].length<=38 && row.slice(1,5).every(v=>!v || (v.length<=12 && !/[\r\n]/.test(v)));
 }

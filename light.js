@@ -1,4 +1,5 @@
-import { patrolFrame } from './patrol.js';
+import { flightHalfWidth, gateX, gateColors, gateDepth, gateHalfSpan, gateOpacity, gateHeightScale, pilotScale } from './lanes.js';
+import { patrolFrame, sceneClock, carrierDepth } from './patrol.js';
 import { flatFittings } from './fleet-rig.js';
 import { part as fitting } from './fleet.js';
 import { starEffects } from './star-fx.js';
@@ -40,7 +41,7 @@ export function createFlat(canvas, requestDraw = () => {}) {
     c.setTransform(D, 0, 0, D, 0, 0);
     py = H * 0.774;
     topY = Math.max(W <= 640 ? 146 : 82, H * 0.237);
-    half = Math.min(W * 0.351, H * 0.464);
+    half = flightHalfWidth(W, H);
     U = clamp(Math.min(W, H) / 690, 0.68, 1.7);
     requestDraw();
     return true;
@@ -212,8 +213,8 @@ export function createFlat(canvas, requestDraw = () => {}) {
       for (let j = 0; j < 60; j++) {
         const f = (j * 0.677 + 1 - (g.road % 1)) % 1,
           y = H * (0.4 + f * f * 0.66),
-          x = W * (dusk ? 0.68 : 0.51) + Math.sin(j * 1.48 + g.time * 0.42) * W * (0.086 + f * 0.12),
-          w = 3 + Math.abs(Math.cos(j * 46 + g.time * 1.18)) * (5 + f * 14);
+          x = W * (dusk ? 0.68 : 0.51) + Math.sin(j * 1.48 + sceneClock(g) * 0.42) * W * (0.086 + f * 0.12),
+          w = 3 + Math.abs(Math.cos(j * 46 + sceneClock(g) * 1.18)) * (5 + f * 14);
         if (y > H + 4) continue;
         c.lineWidth = 0.4 + f * 1.9;
         c.beginPath();
@@ -233,7 +234,7 @@ export function createFlat(canvas, requestDraw = () => {}) {
       c.globalAlpha = 1;
     }
     portal(g);
-    const scroll = g.road % 1.4, flicker = g.time * 3;
+    const scroll = g.road % 1.4, flicker = sceneClock(g) * 3;
     // A single path changes edge coverage and loses translucent overlaps in Canvas 2D.
     c.strokeStyle = '#ffffffbd';
     c.lineWidth = 1;
@@ -333,13 +334,14 @@ export function createFlat(canvas, requestDraw = () => {}) {
   }
   const badges = new Map();
   function drone(e, g) {
-    const [x, y, f] = pos(e.x, e.z),
-      boss = e.kind === 'boss',
+    const boss = e.kind === 'boss',
+      [x, y, f] = pos(e.x, boss ? carrierDepth(g) : e.z),
       elite = e.kind === 'tank',
       dart = e.kind === 'dart';
-    const w = Math.min(half * 0.435, 145 * U) * (e.captain ? 1.82 : elite ? 1.45 : boss ? (e.frigate ? 3.14 : g.auto && e.z<.3 ? 3.29 : 4.8) : 1) * f;
+    const fit = boss && g.auto && g.pair && g.answerMode==='fly' ? 1-.38*g.readFocus : 1;
+    const w = Math.min(half * 0.435, 145 * U) * fit * (e.captain ? 1.82 : elite ? 1.45 : boss ? (e.frigate ? 3.14 : g.auto && e.z<.3 ? 3.29 : 4.8) : 1) * f;
     const id = boss ? 'boss' + g.zone + (e.phase || 0) : 'drone' + (elite ? 1 : dart ? 2 : 0) + '0';
-    drawModel(id, x, y, e.fragment ? w * 0.68 : w, Math.sin((e.seed || 1) + g.time * 2) * 0.09, boss ? 3 + g.zone : -1);
+    drawModel(id, x, y, e.fragment ? w * 0.68 : w, Math.sin((e.seed || 1) + sceneClock(g) * 2) * 0.09, boss ? 3 + g.zone : -1);
     light(x, y + w * 0.055, w * (e.flash ? 0.45 : 0.14), boss ? '#ffa231b8' : '#ff423da8');
     if (e.role && (e.role!=='guard' || e.armor>0)) {
       if (!badges.has(e.role)) badges.set(e.role,emblem(e.role));
@@ -431,14 +433,21 @@ export function createFlat(canvas, requestDraw = () => {}) {
     line('#ff843c', -.41, -.12, .13, -.27, .07);
     c.restore();
   }
-  const laneColors=['#67f4ff','#ffcc6b','#bb9aff','#7bffc4'];
+  const gateHeight=()=>Math.min(156*U,H*(H<=510 ? .111 : W<=510 && H<710 ? .095 : .171));
+  function projectLane(h, state) {
+    const [center,y,f]=pos(0,gateDepth(h,W,H)), dy=(patrolFrame(state,W,H)?.y || 0)*H;
+    return { center,half:half*f,top:y+dy-gateHeight()*f,bottom:y+dy,pilotY:py+dy,pilotHalf:half };
+  }
   function laneGates(h){
     const n=h.card.list.length;
     for(let i=0;i<n;i++){
-      const x=(i+.5)*2/n-1;
-      const [u,v,f]=pos(x,h.z);
-      const r=.93*half*f/n, y=(h.selected===i?181:156)*U*f, ink=laneColors[i];
+      const x=gateX(h,i);
+      const [u,v,f]=pos(x,gateDepth(h,W,H));
+      const span=gateHalfSpan(h,i);
+      if (span<.01) continue;
+      const r=.93*half*span*f, y=gateHeight()*gateHeightScale(h,i,span)*f, ink=gateColors[i];
       local(u,v,1);
+      c.globalAlpha=gateOpacity(h);
       poly(ink+'16',[-r,0,-r,-y,r,-y,r,0],ink,2.4*U*f);
       for(let j=-1;j<=1;j+=2){
         const t=r*j;
@@ -467,13 +476,14 @@ export function createFlat(canvas, requestDraw = () => {}) {
       const [x, y] = pos((l + r) / 2, 0.12);
       if (h.t > 0) label('! ' + h.t.toFixed(1), x, y, 25 * U, '#fff', '#aa0322', 5);
     }
-    if (g.rivalShot?.place) {
+    const reading=g.state==='question' || !!g.challenge;
+    if (!reading && g.rivalShot?.place) {
       const q = g.rivalShot.place;
       const [u, v] = pos(q.x, q.z);
       light(u, v, 43 * U, '#ff8236e0');
       line('#ffc040', u - 16 * U, v, u + 16 * U, v, 7 * U);
     }
-    for (const q of g.shots) {
+    if (!reading) for (const q of g.shots) {
       const [x, y, f] = pos(q.x, q.z),
         [a, b] = pos(q.x - q.dx * 0.039, q.z - 0.039);
       let r = U * f * (q.type === 1 ? 2.2 : q.type === 2 ? 5 : q.hero === 0 ? 5.2 : q.hero === 1 ? 2.9 : 3.8),
@@ -487,7 +497,7 @@ export function createFlat(canvas, requestDraw = () => {}) {
       drone(g.boss, g);
       const [u, v] = pos(g.boss.x, g.boss.z);
       if (!g.shared && Math.abs(g.x - g.boss.x) < 0.23) {
-        const r = Math.min(half * 0.435, 145 * U) * 0.36 * (1 + 0.034 * Math.cos(g.time * 8));
+        const r = Math.min(half * 0.435, 145 * U) * 0.36 * (1 + 0.034 * Math.cos(sceneClock(g) * 8));
         oval('transparent', u, v, r, r, '#ffed8b', 2);
         light(u, v, r * 1.43, '#ffe3736e');
       }
@@ -502,24 +512,25 @@ export function createFlat(canvas, requestDraw = () => {}) {
       c.restore();
     }
 
-    let size = Math.min(half * 0.0047, 1.47 * U);
+    const size = Math.min(half * 0.0047, 1.47 * U)*pilotScale(g);
     slots(g.stats.wing, g.x, formation);
     for (let i = 1; i < formation.length; i++) {
       const [x, y] = pos(formation[i][0], formation[i][1]);
       drawModel('drone30', x, y, size * 47, g.tilt * 0.18);
     }
     starEffects(g, segment, rock);
-    if(g.challenge?.kind==='lane')laneGates(g.challenge);
+    if(g.lane)laneGates(g.lane);
+    if(g.pair)for(const p of g.people)if(p.lane)laneGates(p.lane);
     const [x, y] = pos(g.x, 0);
     const flying = !g.second || g.lead.hp > 0;
     if (flying && (g.shield > 0 || g.safe > 0.04)) oval('#9defff2a', x, y, size * 57, size * 47, '#a8ffffdc', 2);
-    if (g.beam) {
+    if (!reading && g.beam) {
       let l = pos(g.beamX, 0),
         r = pos(g.beamX, 1);
       line('#00f5ffd9', l[0], l[1], r[0], r[1], 16 * U);
       line('white', l[0], l[1], r[0], r[1], 6 * U);
     }
-    plane(x, y, size * (g.second ? (flying ? 0.75 : 0.48) : 1), g.tilt, g.pilot, g.level, g.over, g.time, flying, g.lead || g);
+    plane(x, y, size * (g.second ? (flying ? 0.75 : 0.48) : 1), g.tilt, g.pilot, g.level, g.over, sceneClock(g), flying, g.lead || g);
     if (g.second) {
       const mate = g.second,
         [u, v] = pos(mate.x, 0);
@@ -532,11 +543,12 @@ export function createFlat(canvas, requestDraw = () => {}) {
         g.partner ?? (g.pilot + 1) % 3,
         mate.rank,
         g.over,
-        g.time,
+        sceneClock(g),
         mate.hp > 0, mate,
       );
     }
 
+    if (reading) fx.length=0;
     for (let i = fx.length - 1; i >= 0; i--) {
       let a = fx[i];
       a.t -= dt;
@@ -647,15 +659,16 @@ export function createFlat(canvas, requestDraw = () => {}) {
       departure = motion.matches ? 0 : 0.76;
       wasHome = false;
     }
-    departure = Math.max(0, departure - dt);
+    departure = g.state === 'question' || g.challenge ? 0 : Math.max(0, departure - dt);
     // The flight clock is held, but short flashes may still be completing.
     // Age the rim independently of the remaining invulnerability time.
-    const asking = !g.auto && g.state === 'question', question = asking ? (g.gate || g.q) : null;
+    const asking = g.readPause && (g.state === 'question' || !!g.challenge);
+    const question = asking && !g.pair ? (g.challenge || g.lane || g.gate || g.q) : null;
     const warning = !g.second && g.safe > 0.75 && g.safe <= 1.05 && g.t > 1.5 && !g.pulseFlash;
     if (!warning) rimAge = 0;
     else if (asking || g.state === 'reveal') rimAge += dt;
     const rim = warning && g.safe - rimAge > 0.75;
-    if (question && question === frozenQuestion && lastX === g.x && lastTilt === g.tilt && lastMotion === motion.matches &&
+    if (question && !(g.lane?.locked >= 0) && question === frozenQuestion && lastX === g.x && lastTilt === g.tilt && lastMotion === motion.matches &&
         lastPulse === g.pulseFlash && lastRim === rim && lastFlash === flashGain()) return;
     frozenQuestion = departure === 0 ? question : null;
     lastX = g.x;
@@ -664,7 +677,7 @@ export function createFlat(canvas, requestDraw = () => {}) {
     lastPulse = g.pulseFlash;
     lastRim = rim;
     lastFlash = flashGain();
-    render(g, asking ? 0 : dt, rim);
+    render(g, asking ? 0 : dt*(g.motionScale ?? 1), rim);
     if (departure > 0) {
       const u = departure / 0.76;
       for (const sign of [-1, 1]) {
@@ -699,6 +712,7 @@ export function createFlat(canvas, requestDraw = () => {}) {
     draw,
     effect,
     resize: fit,
+    projectLane,
     dispose() {
       canvas.removeEventListener('contextrestored', fit);
       for (const img of images.values()) img.onload = null;

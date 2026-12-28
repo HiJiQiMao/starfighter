@@ -85,7 +85,7 @@ with sync_playwright() as pw:
         open_game(html);assert run("el('#subjectTitle').textContent")== '我的题库'
         print('PASS seven-type JSON / CSV / XLSX / offline HTML, editor and multi-cell images',len(picture),flush=True)
         for i,kind in enumerate(labels):
-            open_game();import_rows([rows[i]]);run("ui('#modalActions .gold');ui('#moreBtn');ui('#openVoyage');ui('[data-stage=\\\"1\\\"]');ui('[data-voyage=quiz]');ui('#starLaunch');until(()=>!el('#tactics').hidden,600);advance(5)")
+            open_game();import_rows([rows[i]]);run("ui('#modalActions .gold');ui('#moreBtn');ui('#openVoyage');ui('[data-stage=\\\"1\\\"]');ui('[data-voyage=quiz]');ui('[data-answer-mode=fly]');ui('#starLaunch');until(()=>!el('#tactics').hidden,600);advance(5)")
             assert run("el('#tacticPrompt').textContent")==rows[i][0]
             assert run("el('#tactics').dataset.type")==kind
             if kind=='image':assert run("el('#tacticImage').decode().then(()=>el('#tacticImage').naturalWidth)")==420
@@ -103,7 +103,7 @@ with sync_playwright() as pw:
             assert run("el('#tactics').hidden")
             print('PASS voyage',kind,flush=True)
         for mode in ['duel','raid']:
-            open_game(html);run(f"begin('{mode}');if(!el('#autoPatrol').checked)ui('#autoPatrol');el('#rounds').value='{8 if mode=='duel' else 3}';ui('#modalActions .gold');advance()")
+            open_game(html);run(f"begin('{mode}');if(el('[data-duel-mode=same]'))ui('[data-duel-mode=same]');if(!el('#autoPatrol').checked)ui('#autoPatrol');el('#rounds').value='{8 if mode=='duel' else 3}';ui('#modalActions .gold');advance()")
             seen=set()
             for i in range(7):
                 run('challengeNow();advance(3)');prompt=run("el('#task').textContent");kind=run("el('#challenge').dataset.kind");seen.add(kind)

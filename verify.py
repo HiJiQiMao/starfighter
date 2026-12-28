@@ -7,7 +7,7 @@ light='--light' in sys.argv
 with sync_playwright() as pw:
  b=pw.chromium.launch(channel='msedge',headless=True,args=['--mute-audio','--disable-webgl' if light else '--enable-unsafe-swiftshader']);p=b.new_page(viewport={'width':1280,'height':768},offline=True,has_touch=True,accept_downloads=True)
  p.set_default_timeout(12000);errors=[];external=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('request',lambda r:external.append(r.url[:70]) if r.url.startswith(('http:','https:')) else None)
- if fast:p.add_init_script('''(()=>{let t=performance.now();const req=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=fn=>req(()=>fn(t+=98))})()''')
+ if fast:p.add_init_script('''(()=>{let t=performance.now(),frame=-1;const req=window.requestAnimationFrame.bind(window);Object.defineProperty(performance,'now',{value:()=>t});window.requestAnimationFrame=fn=>req(stamp=>{if(frame!==stamp){frame=stamp;t+=98}fn(t)})})()''')
  p.goto(url);p.wait_for_timeout(600)
  assert p.evaluate("!!document.getElementById('world').getContext('webgl2')") != light, 'Unexpected renderer'
  def see(n):
@@ -38,13 +38,18 @@ with sync_playwright() as pw:
    while True:
     p.wait_for_function('''()=>!document.querySelector('#modal').hidden||(!document.querySelector('#challenge').hidden&&!document.querySelector('#challenge').classList.contains('reveal'))''',timeout=32000)
     if p.locator('#modal').is_visible():break
-    counter+=1;assert counter<7;task=p.locator('#task').inner_text();correct=int(p.locator('[data-answer] span').first.inner_text()!=answers[task]);
+    counter+=1;assert counter<7
+    def side_correct(side):
+     card=p.locator('#answerGrid .lock').nth(side);local=card.locator('.sideQuestion')
+     task=(local if local.count() else p.locator('#task')).inner_text()
+     return int(card.locator('[data-answer] span').first.inner_text()!=answers[task])
+    correct=side_correct(0)
     if counter==1:
      see(k+'-question');p.keyboard.press('Escape');assert '暂停' in p.locator('#title').inner_text();hit('#modalActions .gold')
     if pair:
      p.keyboard.press('KeyD' if correct else 'KeyA')
      p.wait_for_function("()=>document.querySelector('[data-side=\\\"0\\\"]').disabled")
-     assert not p.locator('.yes').count();p.keyboard.press('ArrowRight' if correct^(k=='duel') else 'ArrowLeft')
+     assert not p.locator('.yes').count();p.keyboard.press('ArrowRight' if side_correct(1)^(k=='duel') else 'ArrowLeft')
     else:p.locator('[data-answer]').nth(correct).tap()
     p.wait_for_function("()=>document.querySelector('#challenge').classList.contains('reveal')");
     if counter==1:see(k+'-reveal')

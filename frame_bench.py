@@ -43,6 +43,7 @@ init=r'''(()=>{
   if(patrol){
     click(kind==='duel'||kind==='sync'?'#quickDuel':'#quickTeam');
     if(kind==='sync')click('[data-quick-mode=coop]');
+    if(opt.flyPair)click('[data-answer-mode=fly]');
     if(kind==='race'){click('[data-quick-mode=relay]');if(el('[data-groups="4"]')?.ariaPressed!=='true')click('[data-groups="4"]')}
     await new Promise(ok=>native(()=>native(ok)));
   }
@@ -51,6 +52,7 @@ init=r'''(()=>{
     const sector=el('#starSector');sector.value=String([0,6,9][opt.route]);sector.dispatchEvent(new Event('change'));
     click('[data-stage="'+[10,70,100][opt.route]+'"]');click('[data-craft="'+opt.route+'"]');
     click(kind==='gates'?'[data-voyage=quiz]':'[data-voyage=rush]');
+    if(kind==='gates' && el('[data-answer-mode=fly]'))click('[data-answer-mode=fly]');
     await new Promise(ok=>native(()=>native(ok)));
   }
   seed=200711;begin=now();click(star?'#starLaunch':patrol||['teacher','coop'].includes(kind)?'#modalActions .gold':'#launchBtn');
@@ -62,9 +64,9 @@ init=r'''(()=>{
     if(lane||team){
       if(!entered)entered=now();
       if(!answered&&now()-entered>=1200){
-        const answer=correct[el(lane?'#tacticPrompt':'#task').textContent];
         const rows=lane?[el('#energyGates')]:document.querySelectorAll('.lock');
         for(const row of rows){
+          const answer=correct[(row.querySelector('.sideQuestion') || el(lane?'#tacticPrompt':'#task')).textContent];
           const button=[...row.querySelectorAll('button')].find(e=>e.querySelector('span')?.textContent===answer||e.textContent.endsWith(answer));
           if(!button||button.disabled)throw Error('missed classroom input '+answer);
           button.click();events.push([now(),lane?'gate':'answer']);
@@ -132,6 +134,7 @@ def measure(browser, args, file, name, dest):
         raise ValueError(name)
     options = dict(sound=True, stars=[3]*6, pilot=0, bank=0, quality=args.quality, difficulty=0,
                    quiz=kind=='quiz', light=light, route=int(name[-1]), pilotBook=dict(levels=[5]*4))
+    if args.fly_pair and kind in ('duel','sync'): options['flyPair']=True
     if kind in ('voyage','gates'): options['voyage.v1']=dict(version=1,stars=[3]*99)
     digest = hashlib.sha256(file.read_bytes()).hexdigest()
     page = browser.new_page(offline=True, viewport={'width':args.width, 'height':args.height}, device_scale_factor=args.dpr)
@@ -176,6 +179,7 @@ def main():
     p.add_argument('--duration', type=int, default=9400, help='Milliseconds per flight')
     p.add_argument('--home', type=int, default=2200)
     p.add_argument('--repeat', type=int, default=1)
+    p.add_argument('--fly-pair', action='store_true', help='Use physical answer gates for duel and co-op tests')
     p.add_argument('--simple', action='store_true', help='Omit WebGL workload probes')
     args = p.parse_args()
     if args.duration < 2500 or args.home < 600 or args.repeat < 1:

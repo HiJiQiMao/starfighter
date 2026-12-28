@@ -34,7 +34,7 @@ with sync_playwright() as pw:
         large=base64.b64decode(p.evaluate('''()=>{const b=XLSX.utils.book_new();const s=XLSX.utils.aoa_to_sheet([['题目','答案','干扰项'],['首题','正确','错误']]);s.A2502={t:'s',v:'不能被截掉'};s['!ref']='A1:C2502';XLSX.utils.book_append_sheet(b,s,'一');return XLSX.write(b,{type:'base64',bookType:'xlsx'})}'''))
         msg=load('sparse.xlsx',large);check('sparse XLSX limit after blanks','2,500' in msg and p.locator('#modalActions .gold').is_disabled(),msg)
         msg=load('ok.csv','题目,答案,干扰项\n正常恢复,5,6'.encode('utf8'));check('retry good file after rejects','可用 1 题' in msg and p.locator('#modalActions .gold').is_enabled(),msg)
-        click('#modalActions .gold');click('#moreBtn');click('[data-mode=relay]');click('#importRoster')
+        click('#useOnce');click('#moreBtn');click('[data-mode=relay]');click('#importRoster')
         p.locator('#groupsCount').select_option('12')
         for n in [240,241]:
             p.locator('#namesPaste').fill('\n'.join(f'测试姓名{i}' for i in range(n)))

@@ -37,7 +37,7 @@ def check(browser):
         move=max(max(dim)-min(dim) for dim in list(zip(*pts))[:3]);assert move<.05 and all(pt[3] for pt in pts),(w,h,el,pts)
         return move
     def replace(el,value):
-        el.focus();press('Control+a');p.keyboard.insert_text(value);press('Enter')
+        el.focus();press('ControlOrMeta+a');p.keyboard.insert_text(value);press('Enter')
     out=[]
     try:
         at('#comfortBtn').click();at('#modalActions button:nth-child(2)').click()
@@ -48,7 +48,7 @@ def check(browser):
             start=p.evaluate('writes');delta=type_at(field,['Backspace','1','2','.','5','ArrowLeft','ArrowRight'])
             assert field.input_value()=='12.5' and p.evaluate('timing()')==3.25 and p.evaluate('writes')==start
             press('Enter');assert field.input_value()=='12.5' and p.evaluate('timing()')==12.5 and p.evaluate('writes')==start+1
-            type_at(field,['Control+a','6','1']);assert '60' in at('#paceError').inner_text();press('Tab')
+            type_at(field,['ControlOrMeta+a','6','1']);assert '60' in at('#paceError').inner_text();press('Tab')
             assert p.evaluate("document.activeElement.id==='pace-gap' && timing()===12.5") and field.input_value()=='12.5'
             assert p.evaluate('writes')==start+1
             if w in (1920,1366,390,568):
@@ -64,7 +64,7 @@ def check(browser):
                 field.evaluate("e=>e.dispatchEvent(new CompositionEvent('compositionend'))");press('Enter');assert p.evaluate('timing()')==4.25
                 field.fill('6');hit('[data-pace=lesson]');assert p.evaluate('timing()')==6
                 hit('#paceManual');hit('#paceLecture');assert at('#pace-reveal').is_disabled()
-                lesson=at('#pace-first');lesson.click();type_at(lesson,['Control+a','0','.','4','9','Enter']);assert lesson.input_value()=='0.49'
+                lesson=at('#pace-first');lesson.click();type_at(lesson,['ControlOrMeta+a','0','.','4','9','Enter']);assert lesson.input_value()=='0.49'
                 hit('#paceManual');hit('#paceLecture');hit('[data-pace=solo]')
             out.append({'width':w,'height':h,'max_shift':delta,'invalid_61':12.5,'draft_writes':0})
             print('PASS',w,h,'key, blur, selection and draft',delta,'px',flush=True)
@@ -76,12 +76,12 @@ def check(browser):
             p.set_viewport_size(dict(width=w,height=h));p.wait_for_timeout(100)
             if w>=1024:
                 assert at('#body').evaluate('e=>e.scrollHeight<=e.clientHeight+1'),(w,h,'plan overflow')
-            rounds=at('[data-rule=rounds]');rounds.click();type_at(rounds,['Control+a','Backspace','1','2','1','Enter'])
+            rounds=at('[data-rule=rounds]');rounds.click();type_at(rounds,['ControlOrMeta+a','Backspace','1','2','1','Enter'])
             assert rounds.input_value()=='4' and '恢复' in at('#deskError').inner_text() and not at('#undoBudget').is_disabled()
-            type_at(rounds,['Control+a','7','Escape']);assert at('[data-budget="5"]').get_attribute('aria-pressed')=='true'
+            type_at(rounds,['ControlOrMeta+a','7','Escape']);assert at('[data-budget="5"]').get_attribute('aria-pressed')=='true'
             assert rounds.input_value()=='4'
         hit('#undoBudget');assert rounds.input_value()=='1';hit('#planMore')
-        el=at('[data-rule=score]');el.click();type_at(el,['Control+a','5','0','0','1','Enter']);assert el.input_value()=='600'
+        el=at('[data-rule=score]');el.click();type_at(el,['ControlOrMeta+a','5','0','0','1','Enter']);assert el.input_value()=='600'
         replace(el,'１２３');hit('#modalActions .gold');assert '+123' in at('#planNotes').inner_text()
         assert not errors,errors
         print('PASS full-width input, IME, invalid paste, undo, lesson rules and budgets',flush=True)

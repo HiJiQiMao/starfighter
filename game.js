@@ -1,27 +1,28 @@
+import { flightHalfWidth, gateAt, lanePointer, readingSpeed } from './lanes.js';
 import {policyFor,part,bound,seatMap,loadout} from './fleet.js';
 import {mountFormation,nextChallenger,projectedResult,sideName} from './formation.js';
 import {frameRaid} from './patrol.js';
 import {sortieCrew} from './fleet-session.js';
 import {openHangar,openFieldKit} from './fleet-hangar.js';
 import {chooseStudent,rankings,rewardEditor,aircraftBadge,paintBadges} from './fleet-controls.js';
-import { createTacticalHud } from './tactical-hud.js';
+import { createTacticalHud, createLaneSigns } from './tactical-hud.js';
 import { createAnswerPad, setFigure } from './answer-pad.js';
 import { answerText, studentText, questionTable } from './questions.js';
 import { readVoyage, finishVoyage, patterns, doctrine } from './sectors.js';
 import { StarFlight } from './star-flight.js';
 import { showStarMap } from './star-map.js';
 import { timingFor, timingSummary, answerLimit, timingDefaults } from './timing.js';
-import { restoreTimings, timingPanel } from './settings.js';
+import { restoreTimings, timingPanel, answerSelector, bindAnswerSelector, readingDefaults } from './settings.js';
 import { FlightTrace } from './replay.js';
 import { tours, branches, missions, codes, migrateLog, ranks, contractText, settle, nextObjective } from './campaign.js';
-import { createBankDesk } from './library.js';
+import { createBankDesk, downloadOffline } from './library.js';
 import { createClassroom } from './classroom.js';
 import { blueprints, rate, newSeed, maxRounds } from './lesson.js';
 import { comfort, preferences, restoreOptions, flashGain, transition, commonSignal } from './session.js';
 import { motor, backgroundMusic, createMixer, prepareMusic, createSfx } from './sound.js';
 let turbine, musicTrack, mixer, sfx, previewTimer, orbStreak = 0, lastOrbAt = 0;
 import { airframes, flag } from './interceptor.js';
-import { Squad, modes, teamNames } from './squad.js';
+import { Squad, modes, teamNames, canSplitDuel } from './squad.js';
 import { forms, combos, stages, difficulties } from './flight.js';
 import { normalizeRows, splitRoster, spreadsheet, worksheet, questionSheet, downloadCsv, sample } from './bank.js';
 import { FrameWindow } from './rendering.js';
@@ -56,6 +57,7 @@ let difficulty = clamp(read('difficulty', 1) | 0, 0, 2),
   rewardPolicy=policyFor(read('rewards.v1')),
   refit=null,crateTimer=null,voyageRef=null,hallUid=null,pairRefs=[null,null],
   originalOptions = read('originalOptions', false) === true,
+  duelDifferent = read('duelDifferent.v1',true) !== false,
   lectureMode = read('lectureMode', false) === true,
   artAnimation = null,
   custom = null,
@@ -66,6 +68,7 @@ let difficulty = clamp(read('difficulty', 1) | 0, 0, 2),
   voyage = readVoyage(read('voyage.v1',null),stars),
   voyageId = voyage.unlocked,
   voyageQuiz = read('voyageQuiz',true) !== false,
+  reading = readingDefaults(read),
   runMode = 'normal',
   mission = 0,
   currentSquad = null,
@@ -89,6 +92,7 @@ const frameHistory = new FrameWindow();
 let tour = 0, branch = 0, logbook = migrateLog(read('campaign',{}),stars);
 if (!ranks(logbook)[logbook.title][2]) logbook.title = 0;
 Object.assign(comfort,restoreOptions(read('comfort', {})));
+$('app').dataset.board=reading.tone;
 $('app').classList.toggle('highContrast', comfort.contrast);
 function changePhase(next) { phase = transition(phase, next); }
 const explaining = s => s?.lesson ? s.lecture : s?.explain ?? lectureMode;
@@ -176,6 +180,8 @@ const book = {
   best: profile.best && !Array.isArray(profile.best) && typeof profile.best === 'object' ? profile.best : {},
 };
 const bankName = () => (retryRows ? '错题练习' : custom ? '我的题库' : subjects[subject]);
+// Filenames are shown in the picker, never written to public score history.
+const bankTitle = () => (!retryRows && custom && library.find(custom)?.name) || bankName();
 const modeName = () => runMode === 'voyage' ? `星域远征 · ${voyageQuiz ? '答题空战' : '纯空战'}` : (runMode === 'normal' ? (retryRows || quiz ? bankName() : '无尽飞行') : modes[runMode][0]);
 let canSave = true;
 function store() {
@@ -209,7 +215,9 @@ function menu() {
   text('subjectTitle', bankName());
   text('difficulty', difficulties[difficulty][0] + ' ▾');
   text('best', fmt(num(book.best[bestKey()])));
-  if (phase === 'home' && !quiz && custom) text('subjectTitle', '我的题库');
+  $('activeBank').hidden = !custom || !!retryRows;
+  text('activeBank',custom && !retryRows ? `${bankTitle()} · ${custom.length} 题` : '');
+  $('bankBtn').title = custom ? `当前只使用「${bankTitle()}」的 ${custom.length} 道题，点击切换或导入` : '选择或导入题库';
   text('tip', isLight ? '轻量 2D 模式' : quiz ? '每关六题，答对强化' : '飞过强化门，挑战下一关');
   text('specialName', p.spell + ' · ' + powers[pilot]);
   text('wallet', fmt(book.cash));
@@ -347,9 +355,10 @@ function pressDirection(code, side, dir) {
 }
 function resetControls() {
   heldDirections.clear();
-  pairPointers.clear();
+  for (const id of pairPointers.keys()) cancelPairDrag(id);
   dirs = [0, 0];
-  pressed = drag = null;
+  pressed = null;
+  cancelDrag();
 }
 function resetEffects() {
   artAnimation?.cancel();
@@ -428,45 +437,65 @@ $('closeBtn').onclick = () => closeAction?.();
 $('modal').onclick = (e) => {
   if (e.target === $('modal')) closeAction?.();
 };
-$('bankBtn').onclick = () => selectBank(hide);
-function selectBank(done, scope='solo') {
+$('bankBtn').onclick = () => selectBank(hide,'solo',true);
+function selectBank(done, scope='solo', launchQuiz=false, message='') {
   tick();
+  const mine = library.items.reverse();
+  const personal = mine.map((item,i)=>`<div class="bankLine"><button class="personalBank" data-mine="${i}" aria-pressed="${custom===item.rows}"><span>${html(item.name)}</span><small>${item.rows.length} 题 · ${item.saved?'已保存':library.standalone?'课件':'本页'}${custom===item.rows?' ✓':''}</small></button>${library.deleteButton(item,i)}</div>`).join('');
   show(
     'NOVA   /   QUIZ',
     '选择题库',
     `<div><button id="bankLibrary" class="bankEntry"><span>题库管理</span><small>${custom ? '查看全部 '+custom.length+' 题 · 编辑' : '我的题库 '+library.count+' 份'}　›</small></button></div>
-      ${custom ? '<p>当前已导入 '+custom.length+' 题 · '+html(library.find(custom)?.name || '我的题库')+'</p>' : ''}
+      ${message ? `<p class="bankNote" role="status">${html(message)}</p>` : ''}
+      ${custom ? `<p class="bankNote">只从「${html(bankTitle())}」出题，共 ${custom.length} 题。</p>` : ''}
+      ${mine.length ? `<div class="mineHead"><strong>我的题库</strong>${library.filterControl()}</div><div class="myBanks">${personal}</div>` : ''}
       ${library.error ? '<p>'+html(library.error)+'</p>' : ''}` +
-      subjects
+      (library.onlyMine ? '' : subjects
         .map(
           (n, i) =>
             `<button class="bank ${!custom && i === subject ? 'on' : ''}"><span>${i ? banks[i - 1][0] : n}</span><small>${i ? banks[i - 1][1].length : banks.reduce((a, b) => a + b[1].length, 0)} 题 ${!custom && i === subject ? ' ✓' : ''}</small></button>`,
         )
-        .join('') +
-      timerHTML(scope),
+        .join('')) +
+      timerHTML(scope) + (reading[scope]?answerSelector(reading,scope):''),
     [
-      ['导入 Excel / CSV', () => importDialog(() => selectBank(done,scope), done), true],
+      ['导入题库', () => importDialog(() => selectBank(done,scope,launchQuiz), done, launchQuiz), true],
       ['完成', done],
     ],
     done,
   );
+  for (const button of all('[data-mine]')) button.onclick=()=>{
+    useInHall(mine[+button.dataset.mine].rows,0,launchQuiz);
+    done();
+  };
+  for (const button of all('[data-delete-bank]')) button.onclick=()=>{
+    const scroll = document.querySelector('.myBanks').scrollTop, top = $('body').scrollTop;
+    const back = (next,message)=>{
+      selectBank(done,scope,launchQuiz,message);
+      const list = document.querySelector('.myBanks');
+      if (list) list.scrollTop=scroll;
+      if (!message) $('body').scrollTop=top;
+    };
+    library.confirmRemove(mine[+button.dataset.deleteBank],back,back);
+  };
+  if ($('mineOnly')) $('mineOnly').onchange=e=>{
+    library.filterMine(e.target.checked);
+    if (library.onlyMine && !custom) useInHall(mine[0].rows,0,launchQuiz);
+    selectBank(done,scope,launchQuiz);
+  };
   $('bankLibrary').onclick = () => library.open({
-    rows:custom, subject, back:()=>selectBank(done,scope),
+    rows:custom, subject, back:()=>selectBank(done,scope,launchQuiz),
     apply(rows,builtin,index) {
-      if (builtin) {subject=index;save('bank',subject);}
-      useInHall(builtin ? null : rows);
+      useInHall(builtin ? null : rows,index,launchQuiz);
       done();
     },
   });
-  bindTimer(scope, () => selectBank(done,scope));
+  bindTimer(scope, () => selectBank(done,scope,launchQuiz));
+  if (reading[scope]) bindAnswerSelector(setReading);
   all('.bank').forEach(
     (el, i) =>
       (el.onclick = () => {
-        custom = retryRows = null;
-        subject = i;
-        save('bank', i);
         tick();
-        menu();
+        useInHall(null,i,launchQuiz);
         done();
       }),
   );
@@ -474,10 +503,8 @@ function selectBank(done, scope='solo') {
 function lobby() {
   clearCrate();
   formationHud=mountFormation(null);quickHall=false;
-  if(chosenClass && !hallUid){grouped=null;roster=defaultRoster;teamLength=3;}
-  chosenClass=null;
+  if (chosenClass || hallUid) clearHallClass();
   voyageRef=null;pairRefs=[null,null];
-  if(hallUid){grouped=null;roster=defaultRoster;teamLength=3;hallUid=null;}
   tactical.clear();
   delete $('battle').dataset.patrol;
   $('strikeCall').hidden=true;
@@ -531,19 +558,35 @@ function coin(n) {
 function stats(list) {
   return `<div class="totals">${list.map(([k, n]) => `<div><strong>${n}</strong><small>${k}</small></div>`).join('')}</div>`;
 }
+const releaseVersion=document.querySelector('meta[name="nova-version"]').content;
+async function getOffline(e) {
+  const button=e.currentTarget;
+  const label=button.textContent;
+  button.disabled=true;
+  button.textContent='准备中…';
+  try {
+    await downloadOffline();
+    displayStatus(`已请求下载 ${releaseVersion} 离线版，不含个人题库、名单和成绩。`);
+  } catch(err) {
+    displayStatus(err instanceof TypeError ? '下载失败，请检查网络后重试。' : err.message);
+  } finally {button.disabled=false;button.textContent=label;}
+}
+$('offlineCopy').hidden=!/^https?:$/.test(location.protocol);
+$('offlineCopy').onclick=getOffline;
 $('guide').onclick = () => {
   tick();
   show(
     'NOVA  /  FLIGHT SCHOOL',
     '飞行指南',
-    `<p class="rendererRow">${isLight ? '轻量 2D 模式' : 'Three.js 3D 模式'} ${isLight && !lightChoice ? '（自动选择）' : ''}<button id="changeRenderer">${isLight ? '尝试切换到 3D' : '切换到轻量 2D'}</button></p><p><b>左右飞行</b>　拖动或点按航道，也可以按 A / D 或左右键。自动开火，飞出红区，接住星币能量球。</p><p><b>答题突袭</b>　每关六题，${timingSummary(timings.solo)}，每题最多 ${timings.solo.delay} 秒。点选答案、按方向键或拖到一侧等待倒计时结束。答对解锁题目下方的改装。</p><p><b>无尽飞行</b>　保持开火，穿过七道强化门。点选或移到想要的一侧，主机经过时生效。</p><p><b>对准母舰</b>　与发亮核心横向对齐，命中伤害变成 1.8 倍。大招充满后按空格或点右下角。焰尾清场，折光散射，霜脊冻结并修复。</p><p><b>改装与结算</b>　每关结束三选一，也可按 1 / 2 / 3 选卡。按 Esc 或 P 暂停，返航结算后可用星币在机库升级。直接关闭不会结算。</p>`,
+    `<p class="rendererRow">${isLight ? '轻量 2D 模式' : 'Three.js 3D 模式'} ${isLight && !lightChoice ? '（自动选择）' : ''}<button id="changeRenderer">${isLight ? '尝试切换到 3D' : '切换到轻量 2D'}</button></p><p><b>左右飞行</b>　拖动或点按航道，也可以按 A / D 或左右键。自动开火，飞出红区，接住星币能量球。</p><p><b>答题突袭</b>　经典模式每关六题，${timingSummary(timings.solo)}，每题最多 ${timings.solo.delay} 秒。出题前战机会减速，题目和门停在原位。读题时默认暂停飞行，关掉后慢速巡航，倒计时照常。</p><p><b>怎么答题</b>　在设置里分别选「单人」或「双人」。直接点选时点答案即可。穿门时点答案或门就能自动飞过去，也可横拖选门或向上滑入门内，松手确认。单人按数字键直接穿门，或用方向键选门、回车确认。双人按各自选项的按键，双方锁定后一起揭晓。长题、配图和复杂题用固定题板。</p><p><b>换题</b>　作答前按暂停，点「换一题」或「双方换题」重新计时。切换整份题库请在开局前选择，想保留导入的题库可点「保存并使用」。</p><p><b>无尽飞行</b>　保持开火，穿过七道强化门。点选或移到想要的一侧，主机经过时生效。</p><p><b>对准母舰</b>　与发亮核心横向对齐，命中伤害变成 1.8 倍。大招充满后按空格或点右下角。焰尾清场，折光散射，霜脊冻结并修复。</p><p><b>改装与结算</b>　每关结束三选一，也可按 1 / 2 / 3 选卡。按 Esc 或 P 暂停，返航结算后可用星币在机库升级。直接关闭不会结算。</p>`,
     [['明白了', hide, true]],
     hide,
   );
   $('body').insertAdjacentHTML(
     'afterbegin',
-    `<div class="guideStrip"><button id="quickModes">六种新玩法</button><button id="quickBank">教师导题</button></div>${isLight ? '' : `<label class="field">3D 画质<select id="quality"><option value="auto">自动</option><option value="medium">流畅</option><option value="high">精细</option></select></label>`}`,
+    `<div class="guideStrip"><button id="quickModes">六种新玩法</button><button id="quickBank">教师导题</button>${globalThis.starfighterBanks?'':`<button id="guideDownload">下载离线版 ${releaseVersion} ↓</button>`}</div>${isLight ? '' : `<label class="field">3D 画质<select id="quality"><option value="auto">自动</option><option value="medium">流畅</option><option value="high">精细</option></select></label>`}`,
   );
+  if($('guideDownload'))$('guideDownload').onclick=getOffline;
   $('quickModes').onclick = modeHub;
   $('quickBank').onclick = () => importDialog(() => $('guide').onclick(), hide, true);
   if ($('quality')) {
@@ -712,6 +755,26 @@ function pause() {
   if (phase !== 'play' || dialog || !['question', 'run'].includes(game.state)) return;
   pilotPause();
 }
+function questionControl(state) {
+  if (retryRows || state.lesson || !(state.state==='question' || state.challenge)) return;
+  if (state.people?.some(p=>p.answer!==null || p.lane?.locked>=0) || state.lane?.locked>=0) return;
+  const line=document.createElement('div');
+  line.className='swapPrompt';
+  if (state.canChangeQuestion) {
+    const change=document.createElement('button');
+    change.id='changeQuestion';
+    change.type='button';
+    change.textContent=state.pair?'双方换题':'换一题';
+    change.onclick=()=>{
+      if (!dialog || !change.isConnected || !state.canChangeQuestion) return;
+      hide();
+      if (state===currentSquad) {state.changeQuestion();drawSquad();}
+      else {flightInput('changeQuestion');hud(0);}
+    };
+    line.append(change,'本题重新计时，原题不计分');
+  } else line.textContent='当前题库没有其他可换的题目';
+  $('body').append(line);
+}
 function pilotPause() {
   const g = game;
   const critical=g.sortie?Math.min(85,g.stats.crit*13):g.stats.crit*15;
@@ -726,6 +789,7 @@ function pilotPause() {
     ],
     hide,
   );
+  questionControl(g);
 }
 $('pauseBtn').onclick = pause;
 // Use the same airframe and weapon stage the player actually flew on this sortie.
@@ -932,13 +996,13 @@ function event(k, v) {
     case 'stage':
       break;
     case 'tacticalOpen':
-      if (v.kind==='shield') resetControls();
+      resetControls();
       elapsedNotice=0;
       tone(466,.28,932,.026,'triangle');
       break;
     case 'tacticalAnswer':
       earnCrew(game,[v.ok]);
-      if (v.kind==='shield') resetControls();
+      resetControls();
       elapsedNotice=0;
       if(v.ok){
         world.effect('equip',{x:game.x,z:0});
@@ -1100,7 +1164,7 @@ function start(which = 'normal') {
   tone(184, 0.39, 740, 0.022, 'triangle');
   turbine?.burst(true, true);
   const bank = runMode === 'voyage' ? (voyageQuiz ? bankData() : []) : runMode === 'survival' ? [] : runMode === 'expedition' || retryRows || quiz ? bankData() : [];
-  const options = { pilot, bank, zone: route, mode: runMode, mission, delay: timings.solo.delay, timing: { ...timings.solo }, difficulty, tour, branch };
+  const options = { pilot, bank, answerMode:reading.solo.mode, readPause:reading.solo.pause, zone: route, mode: runMode, mission, delay: timings.solo.delay, timing: { ...timings.solo }, difficulty, tour, branch };
   const student=runMode==='voyage'&&voyageRef&&!retryRows?bound(library.classes,voyageRef):null;
   const crew=student?sortieCrew(library.classes,[[voyageRef]],rewardPolicy):null;
   if(student){const kit=loadout(student);Object.assign(options,{pilot:kit.craft,classKit:kit.gear,rank:kit.rank});}
@@ -1149,6 +1213,7 @@ function hudStyle(id, name, value, unit = '%') {
   if (name === '--p') style.setProperty(name, value + unit);
   else style[name] = value + unit;
 }
+const laneSigns=createLaneSigns($('laneSigns'));
 const tactical=createTacticalHud({bind:battleButton,send:flightInput,active:canPlay});
 const pendingHazard = (a) => !a.done;
 function hud(dt) {
@@ -1202,13 +1267,13 @@ function hud(dt) {
     hudClass('danger', 'safe', safe);
     if (!safe) hudStyle('escapeLane', 'left', innerWidth / 2 + x * Math.min(innerWidth * 0.351, innerHeight * 0.464), 'px');
   }
-  const q = g.state === 'question' && !g.gate?.detail,
-    a = g.gate?.detail ? null : g.gate;
+  const q = g.state === 'question' && !g.lane && !g.gate?.detail,
+    a = g.lane || g.gate?.detail ? null : g.gate;
   hudHidden('prompt', !q);
   hudClass('app', 'answering', q);
   if (!q) hudClass('flight', 'wideQ', false);
   hudHidden('gates', !a);
-  hudHidden('notice', elapsedNotice <= 0 || q || !!h || !!g.challenge || !!g.banner || !!g.gate?.detail);
+  hudHidden('notice', elapsedNotice <= 0 || q || !!h || !!g.challenge || !!g.banner || !!g.gate?.detail || !!g.lane);
   hudText(
     'hint',
     q
@@ -1265,6 +1330,7 @@ function canPlay() {
 }
 function choose(i) {
   if (!canPlay()) return;
+  if (game.lane || game.challenge) return;
   if (game.state === 'question') flightInput('answer',i);
   else flightInput('steer',i ? 0.58 : -0.58);
 }
@@ -1278,6 +1344,19 @@ function cast() {
     message('能量 ' + Math.floor(game.energy) + '%　击落敌机可充能', 1.1);
 }
 $('skill').onclick = cast;
+// A numeric entry may have focus while the other pilot uses their letter keys.
+// Let spelling and IME composition own all their text input.
+window.addEventListener('keydown',e=>{
+  const s=currentSquad;
+  if (dialog || phase!=='squad' || !s?.different || s.state!=='question' || e.isComposing ||
+      e.altKey || e.ctrlKey || e.metaKey || !e.target.matches?.('[data-kind=number] .padField')) return;
+  const other=1-Number(e.target.closest('[data-pad]').dataset.pad);
+  const q=s.questionFor(other);
+  if (q.typed) return;
+  const keys=s.original ? extendedKeys(false,other).map(k=>'Key'+k) : other ? ['ArrowLeft','ArrowRight'] : ['KeyA','KeyD'];
+  if (!keys.slice(0,q.list.length).includes(e.code)) return;
+  e.preventDefault();e.stopPropagation();squadKey(e);
+},true);
 window.addEventListener('keydown', (e) => {
   if (e.altKey || e.ctrlKey || e.metaKey) return;
   if (refit) {refit.keyboard(e);return;}
@@ -1297,7 +1376,13 @@ window.addEventListener('keydown', (e) => {
       return;
     }
     if (currentSquad.state==='question' && answerPads.length && !currentSquad.discussing && !currentSquad.awaiting && e.code!=='Escape') {
-      const side=Number(e.target.closest?.('[data-pad]')?.dataset.pad ?? currentSquad.people.findIndex(p=>p.answer===null));
+      // The other pilot can still use their shortcuts during a mixed input/choice round.
+      if (currentSquad.different && currentSquad.people.some((p,i)=>!currentSquad.questionFor(i).typed &&
+        (currentSquad.original ? extendedKeys(false,i).includes(e.code.replace(/^Key/,'')) :
+          (i ? ['ArrowLeft','ArrowRight'] : ['KeyA','KeyD']).includes(e.code)))) {
+        squadKey(e);return;
+      }
+      const side=Number(e.target.closest?.('[data-pad]')?.dataset.pad ?? currentSquad.people.findIndex((p,i)=>answerPads[i] && p.answer===null));
       if(answerPads[side]?.key(e))return;
       if(!['KeyP','KeyT','KeyB'].includes(e.code))return;
     }
@@ -1360,22 +1445,57 @@ function onFlightCanvas(type, fn) {
   listeners.push([type, fn]);
   canvas.addEventListener(type, fn);
 }
-function aim(e) {
-  if (!canPlay() || game.challenge?.kind==='shield' || game.gate?.detail) return;
-  flightInput('steer',(e.clientX - innerWidth * 0.5) / Math.min(innerWidth * 0.351, innerHeight * 0.464));
+function cancelDrag(e) {
+  if (!drag || (e && drag.id !== e.pointerId)) return;
+  // A cancelled pointer, pause or lost capture must not leave an answer armed.
+  if (drag.lane && game?.lane === drag.lane && drag.moved && drag.lane.locked < 0) {
+    flightInput('restoreAim', drag.previous);
+  }
+  drag = null;
 }
-onFlightCanvas('pointerdown', (e) => {
-  if (!canPlay() || e.button !== 0) return;
-  // A second finger must not steal an active solo drag.
-  if (drag !== null && drag !== e.pointerId) return;
+function gatePress(e, state, lane) {
+  const tap=lane ? gateAt(lane,world.projectLane(lane,state),e.clientX,e.clientY) : -1;
+  return {start:e.clientX,startY:e.clientY,lane,previous:lane?.selected,moved:false,tap};
+}
+function releasedGate(drag,e,state) {
+  if (drag.moved) return drag.lane.selected;
+  const view=world.projectLane(drag.lane,state);
+  const hit=gateAt(drag.lane,view,e.clientX,e.clientY);
+  if (hit<0) return -1;
+  // A pilot already lined up with a door can swipe straight up into it.
+  // Releasing off the gate, scrolling, or merely touching the jet never fires.
+  if (drag.startY>=view.bottom && drag.startY-e.clientY>=24) return hit;
+  return hit===drag.tap && Math.abs(e.clientY-drag.startY)<8 ? hit : -1;
+}
+function aim(e) {
+  if (!canPlay() || !drag || drag.id !== e.pointerId || drag.lane !== game.lane) return;
+  if (drag.lane && !drag.moved) {
+    if (Math.abs(e.clientX - drag.start) < 8) return;
+    drag.moved = true;
+  }
+  flightInput('steer',drag.lane ? lanePointer(world.projectLane(drag.lane,game),e.clientX,e.clientY)
+    : (e.clientX - innerWidth * .5) / flightHalfWidth(innerWidth, innerHeight));
+}
+onFlightCanvas('pointerdown', e => {
+  if (!canPlay() || e.button !== 0 || drag || game.lane?.locked >= 0) return;
+  if (!game.lane && (game.challenge || game.state === 'question')) return;
   canvas.setPointerCapture(e.pointerId);
-  drag = e.pointerId;
+  drag = {id:e.pointerId,...gatePress(e,game,game.lane)};
   aim(e);
 });
-onFlightCanvas('pointermove', (e) => {
-  if (drag === e.pointerId) aim(e);
+onFlightCanvas('pointermove', aim);
+onFlightCanvas('pointerup', e => {
+  if (!drag || drag.id !== e.pointerId) return;
+  const {lane} = drag;
+  if (lane && canPlay() && lane === game.lane) {
+    aim(e);
+    const hit=releasedGate(drag,e,game);
+    if (hit>=0) flightInput('takeLane',hit);
+  }
+  drag = null;
 });
-onFlightCanvas('lostpointercapture', () => (drag = null));
+onFlightCanvas('pointercancel', cancelDrag);
+onFlightCanvas('lostpointercapture', cancelDrag);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     turbine?.adjust(0, false);
@@ -1489,7 +1609,7 @@ function frame(now) {
   dirty = false;
   if (currentSquad && phase === 'squad' && !dialog) {
     if (frozen) dt = 0;
-    if (currentSquad.lesson || currentSquad.auto) {
+    if (currentSquad.lesson || currentSquad.auto || currentSquad.pair) {
       // Only a question already shown to the class can consume real elapsed time.
       const answering = !frozen && currentSquad.state === 'question';
       if (answering && span > 3000) pause();
@@ -1513,28 +1633,34 @@ function frame(now) {
     }
   } else if (game && !dialog) {
     const n = Math.max(1, Math.ceil(dt * 90));
-    const prompt = game.challenge;
+    const prompt = game.challenge || (game.state === 'question' ? game.gate : null);
     // Cap physics catch-up but keep an already visible gate or shield on real
     // classroom time. A stalled tab should never cost the player an answer.
     if(prompt && span>3000){pause();return;}
     for (let i = 0; i < n && !dialog && !refit; i++) {
-      trace?.step(dt / n,pressed || 0);
-      const answerTime=game.challenge ? (prompt===game.challenge ? Math.max(0,span)/1000/n : 0) : undefined;
-      game.tick(dt / n, pressed || 0, answerTime);
+      const active = game.challenge || (game.state === 'question' ? game.gate : null);
+      const answerTime = active ? (prompt === active ? Math.max(0,span)/1000/n : 0) : undefined;
+      const step = game.state === 'question' ? answerTime : dt / n;
+      trace?.step(step, pressed || 0);
+      game.tick(step, pressed || 0, answerTime);
     }
     hud(dt);
   }
   if(refit)return;
   const flightState = currentSquad || game;
-  if (!dialog && !frozen && flightState?.state === 'run' && (phase === 'play' || phase === 'squad')) frameHistory.frame(now);
+  if (!dialog && !frozen && flightState?.state === 'run' && !flightState.challenge && (phase === 'play' || phase === 'squad')) frameHistory.frame(now);
   else frameHistory.stop();
-  const running = flightState && flightState.state === 'run' && !flightState.waitingToAsk && !dialog && sound;
-  if (!previewTimer) turbine?.adjust(running ? (flightState.over || flightState.pulseFlash ? 1.22 : 0.73) : 0, !dialog && sound);
+  const running = flightState && flightState.state === 'run' && !flightState.challenge && !flightState.waitingToAsk && !dialog && sound;
+  if (!previewTimer) {
+    const throttle = running ? (flightState.over || flightState.pulseFlash ? 1.22 : .73)*(flightState.motionScale ?? 1) : 0;
+    turbine?.adjust(Math.round(throttle*50)/50, !dialog && sound);
+  }
   const classroomFocus = !!currentSquad?.lesson &&
     (currentSquad.lecture || currentSquad.discussing || currentSquad.awaiting) &&
     ['question', 'reveal'].includes(currentSquad.state);
   if (!previewTimer) music(!dialog && sound ? (flightState ? running ? 1 : 0.25 : 0.62) : 0, classroomFocus);
-  world.draw(dt*(game?.motionScale||1), currentSquad || game, gallery ? showcase : (currentSquad?.pilot ?? game?.pilot ?? pilot), route);
+  world.draw(dt, flightState, gallery ? showcase : (currentSquad?.pilot ?? game?.pilot ?? pilot), route);
+  laneSigns(world,flightState);
 }
 if (world) requestAnimationFrame(frame);
 // Warm the gauge and portrait paint paths after the first frame. This tiny layer
@@ -1648,11 +1774,20 @@ function prepareImport(feedback) {
     feedback.textContent = '表格组件加载失败，请重新打开游戏再试。';
   }
 }
-function useInHall(rows) {
+function useInHall(rows, index, launchQuiz=false, remember=true) {
+  if (launchQuiz && !quiz) {quiz = true;save('quiz',true);}
   custom = rows;
   retryRows = null;
-  const savedItem = rows && library?.find(rows);
-  if (!library?.standalone) save('customBank', savedItem?.saved ? savedItem.name : '');
+  if (!rows && Number.isInteger(index)) {
+    subject = index;
+    if (remember && !library.standalone) save('bank', subject);
+    if (library.onlyMine) library.filterMine(false);
+  }
+  const item = rows && library.find(rows);
+  // A temporary deck leaves the last saved selection intact for the next visit.
+  if (remember && !library.standalone && (!rows || item?.saved)) {
+    if (!save('customBank',item?.name || '')) displayStatus('题库已切换，本次选择无法保存。');
+  }
   menu();
 }
 function importDialog(back, onUse, launchQuiz = false, pending = null) {
@@ -1660,9 +1795,9 @@ function importDialog(back, onUse, launchQuiz = false, pending = null) {
     'CLASSROOM   /   LOCAL',
     '导入题库',
     `<p>可选 Excel、CSV、TSV 或 JSON。前六列保留原模板，第七列填题型，第八列可附离线配图。多选和排序的正确答案用 | 分隔。</p>
- <label class="upload">选择题库文件<input id="fileBank" type="file" accept=".csv,.tsv,.xlsx,.xls,.json"></label><div id="checkImport" aria-live="polite">请选择表格，或进入题库管理导入 JSON、HTML 课件。</div>
+ <label class="upload"><span id="chosenSheet">选择题库文件</span><input id="fileBank" type="file" aria-label="选择或更换题库文件" accept=".csv,.tsv,.xlsx,.xls,.json"></label><div id="checkImport" aria-live="polite">请选择表格，或进入题库管理导入 JSON、HTML 课件。</div>
  <button id="importManage" class="bankEntry">题库管理 · 导入课件　›</button>
- <div id="importKeep" hidden class="keepBank">${library.portable?'使用后自动保存到游戏文件 / 课堂数据':library.standalone?'独立课件请下载新 HTML 保存':'<label><input type="checkbox" id="keepInHall"> 保存到此浏览器，清场后仍保留</label>'}</div>
+ <div id="importKeep" hidden class="keepBank">${html(library.usageNote())}</div>
  <div class="guideStrip"><button id="template" class="lineBtn">基础模板 CSV ↓</button><button id="sevenTemplate" class="lineBtn">七题型模板 CSV ↓</button></div>`,
     [
       ['返回', back],
@@ -1679,30 +1814,29 @@ function importDialog(back, onUse, launchQuiz = false, pending = null) {
   $('sevenTemplate').onclick = () => downloadCsv('星穹战机-七题型模板.csv',questionTable(exercises));
   $('template').onclick = () => downloadCsv('星穹战机-导题模板.csv', sample);
   function useRows(rows,builtin,index) {
-    if (builtin) {subject=index;save('bank',subject);}
-    if (launchQuiz) quiz = true;
-    useInHall(builtin ? null : rows);
+    useInHall(builtin ? null : rows,index,launchQuiz);
     onUse();
   }
+  const updateUse = library.bindUse(pin=>{
+    if(!pending?.rows.length)return;
+    try {useRows(library.accept(pending.rows,pending.name,pin));}
+    catch(e){out.textContent=e.message + ($('useOnce') && !$('useOnce').hidden?' 也可选「仅本页使用」。':'');}
+  });
+  updateUse(null);
   function preview(next) {
     pending=next;
     const {rows,warnings}=next;
+    text('chosenSheet',`${next.filename || next.name || '当前题库'}　·　更换文件`);
     out.innerHTML=`<b>可用 ${rows.length} 题 · 跳过 ${warnings.length} 行</b>`+
       (rows.length ? `<p>预览　${html(rows[0][0])}</p>` : '')+
       warnings.slice(0,8).map(x=>`<small>${html(x)}</small>`).join('')+
       (warnings.length>8 ? '<small>仅列出前八处问题</small>' : '');
     $('importKeep').hidden=!rows.length || !!library.find(rows)?.saved;
-    if ($('keepInHall')) $('keepInHall').checked=!!next.pin;
+    updateUse(rows);
     $('importManage').textContent=rows.length?'查看全部 '+rows.length+' 题 · 编辑与导出　›':'题库管理 · 导入课件　›';
     confirm.disabled=!rows.length;
   }
-  confirm.onclick=()=>{
-    if(!pending?.rows.length)return;
-    try {useRows(library.accept(pending.rows,pending.name,$('keepInHall')?.checked));}
-    catch(e){out.textContent=e.message;}
-  };
   $('importManage').onclick=()=>{
-    if (pending) pending.pin=$('keepInHall')?.checked;
     library.open({...(pending?.rows.length?pending:{rows:custom,subject}),apply:useRows,
       back:(updated=pending)=>importDialog(back,onUse,launchQuiz,updated)});
   };
@@ -1712,14 +1846,16 @@ function importDialog(back, onUse, launchQuiz = false, pending = null) {
     if (!file)return;
     input.value='';
     const id=++ticket;
+    text('chosenSheet',file.name+'　·　更换文件');
     pending=null;
+    updateUse(null);
     confirm.disabled=true;
     $('importKeep').hidden=true;
     $('importManage').textContent='题库管理 · 导入课件　›';
     out.textContent='正在检查…';
     try {
       const result=normalizeRows(await questionSheet(file));
-      if(id===ticket && out.isConnected) preview({...result,name:library.baseName(file.name)});
+      if(id===ticket && out.isConnected) preview({...result,name:library.baseName(file.name),filename:file.name});
     } catch(e){if(id===ticket && out.isConnected)out.textContent=e.message;}
   };
 }
@@ -1743,7 +1879,7 @@ function voyageScreen(selected, chosen = pilot, withQuiz = voyageQuiz) {
     student:student?.name,
     bindStudent:(id,craft,quiz)=>pickPilot({ref:voyageRef,back:()=>voyageScreen(id,craft,quiz),title:'远征飞行员',
       onPick:ref=>{voyageRef=ref;voyageScreen(id,student?pilot:craft,quiz);}}),
-    subject:bankName(),
+    subject:bankTitle(), reading, setReading,
     pickBank:(id,craft,quiz)=>selectBank(()=>voyageScreen(id,craft,quiz)),
     launch(id,craft,playQuiz) {
       if (id>voyage.unlocked) return;
@@ -1767,7 +1903,7 @@ function modeHub() {
         ([key, [name, desc, en]], i) =>
           `<button class="modeTile m${i}" data-mode="${key}">${hangarArt(key, i)}<small>0${i + 1}　/　${en}</small><b>${name}</b><span>${desc}</span></button>`,
       )
-      .join('')}</div><div class="extraSorties"><button data-classic="quiz">答题突袭　›</button><button data-classic="rush">无尽飞行　›</button></div><p class="quiet">当前题库　${bankName()} · ${bankData().length} 题　　出题时间可在设置中调整</p>`,
+      .join('')}</div><div class="extraSorties"><button data-classic="quiz">答题突袭　›</button><button data-classic="rush">无尽飞行　›</button></div><p class="quiet">当前题库　${bankName()} · ${bankData().length} 题${custom?' · '+html(bankTitle()):''}　　出题时间可在设置中调整</p>`,
     [
       ['返回', hide],
       ['星域远征 · 100 关', () => voyageScreen(), true],
@@ -1864,7 +2000,7 @@ function medals(back) {
 function contractScreen() {
   const i=mission;
   show('OUTPOST  /  0'+(i+1),stages[i][0],
-    `<div class="desk"><p>${stages[i][1]}　${bankName()} · 六题　${carriers[stages[i][2]]}</p>
+    `<div class="desk"><p>${stages[i][1]}　${html(bankTitle())} · 六题　${carriers[stages[i][2]]}</p>
       <div class="presetGrid">${tours.map((name,j)=>`<button data-tour="${j}" aria-pressed="${tour===j}"><b>${name}</b><small>${j ? logbook.tasks[i][j] ? '任务完成 ✓' : `首次达成 +${j*30} 星币` : '原版航线'}</small></button>`).join('')}</div>
       <div id="contractGoal" class="campaignNote">${contractText(i,tour)}</div>
       <div id="routeFork" ${tour?'':'hidden'}><div class="presetGrid bankShelf">${branches.map(([name,desc],j)=>`<button data-branch="${j}" aria-pressed="${branch===j}"><b>${name}</b><small>${desc}</small></button>`).join('')}</div>
@@ -2007,20 +2143,33 @@ function paintRoster(key){
     const i=+el.dataset.switchPilot;
     pairPick[i]=[0,1,2].find(j=>!pairPick.includes(j));tick();paintRoster(key);
   };
-  for(const el of all('[data-seat]'))el.onclick=()=>{
-    const i=+el.dataset.seat;
-    pickPilot({title:(i?'蓝方':'红方')+'飞行员',ref:pairRefs[i],exclude:pairRefs[1-i],back:()=>setupGame(key),
+  for(const el of all('[data-seat]'))el.onclick=()=>pickSeat(key,+el.dataset.seat);
+}
+function pickSeat(key,i,classUid) {
+    pickPilot({title:(i?'蓝方':'红方')+'飞行员',classUid:classUid || pairRefs[i]?.uid || pairRefs[1-i]?.uid,
+      ref:pairRefs[i],exclude:pairRefs[1-i],back:()=>setupGame(key),
       onPick:ref=>{pairRefs[i]=ref;setupGame(key);}});
-  };
+}
+function clearHallClass() {
+  chosenClass = hallUid = grouped = null;
+  roster = defaultRoster;
+  teamLength = 3;
 }
 function setupGame(key) {
   const team = key === 'raid' || key === 'relay',
     coop = key === 'coop';
   const back=quickHall?()=>{
     quickHall=false;pairRefs=[null,null];
-    if(chosenClass){chosenClass=null;hallUid=null;grouped=null;roster=defaultRoster;teamLength=3;}
+    if (chosenClass) clearHallClass();
     hide();
   }:modeHub;
+  // Returning from class management can invalidate the team shown before the edit.
+  const classChanged = team && chosenClass && !library.classes.items.includes(chosenClass);
+  if (classChanged) clearHallClass();
+  const canSplit = key === 'duel' && canSplitDuel(bankData());
+  const duelRules = key !== 'duel' ? '' : `<div class="answerSetting duelRules" role="group" aria-label="双人出题方式">
+    <strong>出题方式</strong><div class="choiceSwitch"><button data-duel-mode="split" aria-pressed="${canSplit && duelDifferent}" ${canSplit?'':'disabled'}>红蓝不同题</button><button data-duel-mode="same" aria-pressed="${!canSplit || !duelDifferent}">双方同题</button></div>
+    ${canSplit?'':'<small>题库只有一个不同的题干，本局同题。导入至少两道不同的题即可分开出题。</small>'}</div>`;
   const useOptions=quickHall?quickOriginal:originalOptions;
   const explain=quickHall?quickExplain:lectureMode;
   const selected=team?teamNames(roster).length:2;
@@ -2039,9 +2188,9 @@ function setupGame(key) {
   show(
     'MISSION  /  ' + modes[key][2],
     quickHall?(team?'全班挑战':'双人出击'):modes[key][0],
-    `${nav}<p id="matchInstructions">${instructions[key]}</p>${quickHall?'':`<label class="lecture"><input type="checkbox" id="autoPatrol" ${patrolChoice?'checked':''}> 自动巡航　专注答题，连对触发大招</label>`}${team ? `${library.classes.items.length ? `<label class="field">使用已存班级<select id="hallClass"><option value="">选择班级</option>${library.classes.items.map((c,i)=>`<option value="${i}">${html(c.title)} · ${c.groups.flat().length} 人</option>`).join("")}</select></label>` : ""}${quickGroups}${largest>groupLimit?`<p class="quiet" id="unevenTeams">最大组有 ${largest} 人，每组上限 ${groupLimit} 题。要让每人出战，请先均分名单。</p>`:''}<div id="groupDetails" ${quickHall?'hidden':''}><label class="field roster">参赛队名或昵称<textarea id="roster" autocomplete="off" maxlength="420" rows="3" spellcheck="false">${html(roster)}</textarea></label><small>用逗号或换行分开，2 至 12 组，每组最多 12 字。只保留在本次打开中。</small><div class="guideStrip"><button id="importRoster">${grouped ? '重新分组' : '名单随机分组'}</button><button id="goTeacher">带入教师中心</button></div>${grouped ? '<p class="quiet">已分 ' + grouped.length + ' 组，共 ' + grouped.flat().length + ' 人。每题轮换一名学生。</p>' : ''}</div>` : `<div id="chooseShips" class="briefing"></div>${quickHall?'':'<p class="quiet">双方锁定后一起揭晓。选择学生可用个人战机。自动巡航时，改装只改变外观。</p>'}`}
- <div class="rosterTools"><button id="setupRewards">改装奖励 · ${{finish:'结算开箱',choose:'现场选择',instant:'即时装备'}[rewardPolicy.mode]}</button><span>${team&&hallUid?'已启用个人机库 · 编号投屏':!team&&pairRefs.some(Boolean)?'已选学生使用个人战机':'绑定学号后积累配件'}</span></div>
- <div class="readySettings"><label class="field">${team ? '每组题数' : '本局题数'}<select id="rounds">${(team ? [...new Set([1, 2, 3, 5, 8, teamLength, ...(largest ? [Math.min(largest,groupLimit)] : [])])].sort((a, b) => a - b) : [4, 6, 8, 12]).map((n) => `<option value="${n}" ${(team ? teamLength : matchLength) === n ? 'selected' : ''}>${n} 题</option>`).join('')}</select></label>${timerHTML(team ? 'team' : 'pair')}</div><div class="field readyBank"><span>${bankName()} · ${bankData().length} 题</span><button id="matchSelect">换题库</button><button id="matchImport">导入题库</button></div>${quickHall?`<details id="matchAdvanced"><summary>更多设置 · ${quickPace?'连续出题':'按设定节奏'}${explain?' · 讲解模式':''}</summary><label class="lecture"><input id="quickPace" type="checkbox" ${quickPace?'checked':''}> 连续出题　立即出首题，题间巡航 0.8 秒</label>`:''}<label class="lecture"><input type="checkbox" id="originalOptions" ${useOptions ? 'checked' : ''}> 保留原题选项　每题 2 至 4 个</label><small class="keyCaption" id="choiceHelp" ${useOptions ? '' : 'hidden'}>${team ? '使用数字 1、2、3、4，或直接点选。' : '红方用 A S D F，蓝方用 H J K L。可直接点选。'}</small><label class="lecture"><input type="checkbox" id="explain" ${explain ? 'checked' : ''}> 讲解模式　揭晓后由老师点按继续</label>${quickHall?'</details>':''}<small id="setupError" role="alert"></small>`,
+    `${nav}${team?'':`<div class="pairPrefs">${duelRules}${answerSelector(reading,'pair')}</div>`}<p id="matchInstructions">${instructions[key]}</p>${quickHall?'':`<label class="lecture"><input type="checkbox" id="autoPatrol" ${patrolChoice?'checked':''}> 自动巡航　专注答题，连对触发大招</label>`}${team ? `${library.classes.items.length ? `<label class="field">使用已存班级<select id="hallClass"><option value="">选择班级</option>${library.classes.items.map((c,i)=>`<option value="${i}">${html(c.title)} · ${c.groups.flat().length} 人</option>`).join("")}</select></label>` : ""}${quickGroups}${largest>groupLimit?`<p class="quiet" id="unevenTeams">最大组有 ${largest} 人，每组上限 ${groupLimit} 题。要让每人出战，请先均分名单。</p>`:''}<div id="groupDetails" ${quickHall?'hidden':''}><label class="field roster">参赛队名或昵称<textarea id="roster" autocomplete="off" maxlength="420" rows="3" spellcheck="false">${html(roster)}</textarea></label><small>用逗号或换行分开，2 至 12 组，每组最多 12 字。只保留在本次打开中。</small><div class="guideStrip"><button id="importRoster">${grouped ? '重新分组' : '名单随机分组'}</button><button id="goTeacher">带入教师中心</button></div>${grouped ? '<p class="quiet">已分 ' + grouped.length + ' 组，共 ' + grouped.flat().length + ' 人。每题轮换一名学生。</p>' : ''}</div>` : `<div id="chooseShips" class="briefing"></div>${quickHall?'':'<p class="quiet">双方锁定后一起揭晓。选择学生可用个人战机。自动巡航时，改装只改变外观。</p>'}`}
+ <div class="rosterTools"><button id="importHallClass">导入班级</button><button id="setupRewards">改装奖励 · ${{finish:'结算开箱',choose:'现场选择',instant:'即时装备'}[rewardPolicy.mode]}</button><span>${team&&hallUid?'已启用个人机库 · 编号投屏':!team&&pairRefs.some(Boolean)?'已选学生使用个人战机':'绑定学号后积累配件'}</span></div>
+ <div class="readySettings"><label class="field">${team ? '每组题数' : '本局题数'}<select id="rounds">${(team ? [...new Set([1, 2, 3, 5, 8, teamLength, ...(largest ? [Math.min(largest,groupLimit)] : [])])].sort((a, b) => a - b) : [4, 6, 8, 12]).map((n) => `<option value="${n}" ${(team ? teamLength : matchLength) === n ? 'selected' : ''}>${n} 题</option>`).join('')}</select></label>${timerHTML(team ? 'team' : 'pair')}</div><div class="field readyBank"><span>${bankName()} · ${bankData().length} 题${custom?' · '+html(bankTitle()):''}</span><button id="matchSelect">换题库</button><button id="matchImport">导入题库</button></div>${quickHall?`<details id="matchAdvanced"><summary>更多设置 · ${quickPace?'连续出题':'按设定节奏'}${explain?' · 讲解模式':''}</summary><label class="lecture"><input id="quickPace" type="checkbox" ${quickPace?'checked':''}> 连续出题　立即出首题，题间巡航 0.8 秒</label>`:''}<label class="lecture"><input type="checkbox" id="originalOptions" ${useOptions ? 'checked' : ''}> 保留原题选项　每题 2 至 4 个</label><small class="keyCaption" id="choiceHelp" ${useOptions ? '' : 'hidden'}>${team ? '使用数字 1、2、3、4，或直接点选。' : '红方用 A S D F，蓝方用 H J K L。可直接点选。'}</small><label class="lecture"><input type="checkbox" id="explain" ${explain ? 'checked' : ''}> 讲解模式　揭晓后由老师点按继续</label>${quickHall?'</details>':''}<small id="setupError" role="alert"></small>`,
     [
       ['返回', back],
       [
@@ -2087,6 +2236,7 @@ function setupGame(key) {
           if(team && hallUid && (!item||JSON.stringify(item.groups)!==JSON.stringify(grouped))){text('setupError','班级已变更，请重新选择班级。');return;}
           beginMatch({
             mode: key,
+            different: canSplit && duelDifferent,
             refs:team?seatMap(item,grouped):pairRefs.map(ref=>[ref]),
             auto: quickHall || patrolChoice,
             quick: quickHall,
@@ -2105,6 +2255,15 @@ function setupGame(key) {
     back,
   );
   $('panel').className = quickHall?'medium readyRoom':'medium';
+  if (classChanged) text('setupError','原班级已变更，请重新选择班级或分组。');
+  if(!team) bindAnswerSelector(setReading);
+  const rules = all('[data-duel-mode]');
+  for (const button of rules) button.onclick=()=>{
+    if (!canSplit) return;
+    duelDifferent=button.dataset.duelMode==='split';
+    for(const node of rules) node.setAttribute('aria-pressed',String(node===button));
+    if(!save('duelDifferent.v1',duelDifferent))text('setupError','出题方式仅在本页生效。');
+  };
   if(quickHall){
     for(const btn of all('[data-quick-mode]'))btn.onclick=()=>{tick();setupGame(btn.dataset.quickMode);};
     for(const btn of all('[data-groups]'))btn.onclick=()=>{
@@ -2123,6 +2282,26 @@ function setupGame(key) {
   if (!team) {
     pairPick ??= [pilot, (pilot + 1) % 3];
   }
+  $('importHallClass').onclick=()=>{
+    if (!team) return classroom.rosterEditor({back:()=>setupGame(key),pick:item=>{
+      if (item?.hangar) return pickSeat(key,0,item.hangar.uid);
+      setupGame(key);
+      text('setupError','选择个人战机需要已保存的学号。可在「导入班级」中绑定学号后保存。');
+    }});
+    const entered=teamNames($('roster').value);
+    const names=entered.length>=2 && entered.length<=12 && (!grouped || grouped.length===entered.length) ? entered : [];
+    // Import into a new class by default. Editing an existing one requires selecting it.
+    const initial = chosenClass ? null : {groups:grouped,names:names.length ? names : null};
+    classroom.rosterEditor({
+      initial,back:()=>setupGame(key),
+      apply:({groups,names,item})=>{
+        chosenClass=item;hallUid=item?.hangar?.uid||null;
+        grouped=groups;roster=names.join('，');
+        if (groups) teamLength=Math.min(maxRounds(groups.length),Math.max(...groups.map(g=>g.length)));
+        setupGame(key);
+      },
+    });
+  };
   $('setupRewards').onclick=()=>rewardEditor(show,rewardPolicy,()=>setupGame(key),r=>{savePolicy(r);setupGame(key);});
   bindTimer(team ? 'team' : 'pair', () => setupGame(key));
   $('matchSelect').onclick=()=>selectBank(()=>setupGame(key),team?'team':'pair');
@@ -2147,7 +2326,7 @@ function setupGame(key) {
     if ($('hallClass')) $('hallClass').onchange=e=>{
       const item=library.classes.items[e.target.value];
       chosenClass=item||null;hallUid=item?.hangar?.uid||null;
-      if(!item){grouped=null;roster=defaultRoster;teamLength=3;setupGame(key);return;}
+      if (!item) {clearHallClass();setupGame(key);return;}
       grouped=item.groups.map(g=>g.slice());
       roster=item.names.join('，');
       teamLength=Math.min(maxRounds(grouped.length),Math.max(...grouped.map(g=>g.length)));
@@ -2174,9 +2353,8 @@ function setupGame(key) {
       clear.id = 'clearRoster';
       clear.textContent = '清除本次名单';
       clear.onclick = () => {
-        chosenClass=hallUid=null;grouped = setup = null;
-        teamLength = 3;
-        roster = defaultRoster;
+        clearHallClass();
+        setup = null;
         setupGame(key);
       };
       $('importRoster').after(clear);
@@ -2276,6 +2454,7 @@ function beginMatch(opts) {
   const schedule = timings[['coop','duel'].includes(opts.mode) ? 'pair' : 'team'];
   const s = (currentSquad = opts.restored || new Squad({
     ...opts,
+    answerMode:reading.pair.mode, readPause:reading.pair.pause,
     zone: route,
     pilot: opts.formation?.[0] ?? pilot,
     partner: opts.formation?.[1],
@@ -2359,48 +2538,55 @@ let answerPads=[];
 function clearAnswerPads(){
   answerPads=[];
   $('challenge').removeAttribute('data-kind');
-  $('challenge').classList.remove('usesPad','illustrated');
+  $('challenge').classList.remove('usesPad','illustrated','splitDuel','pairedGates');
   setFigure($('taskImage'),null);
-  if($('answerGrid').querySelector('.answerPad'))$('answerGrid').replaceChildren();
+  $('answerGrid').replaceChildren();
 }
 function paintChoices(s) {
   clearAnswerPads();
-  $('challenge').dataset.kind=s.q.kind;
-  $('challenge').classList.toggle('illustrated',!!s.q.q.row[7]);
-  setFigure($('taskImage'),s.q.q.row[7]);
-  if(s.q.typed){
-    const q=s.q;
-    $('challenge').classList.remove('many');
-    $('challenge').classList.add('usesPad');
-    $('answerGrid').innerHTML=s.people.map((p,i)=>`<div class="lock u${i}"><b></b><div></div></div>`).join('');
-    answerPads=s.people.map((p,i)=>createAnswerPad($('answerGrid').children[i].lastElementChild,q,{
-      bind:battleButton,side:i,name:s.team?s.activeName:p.name,
-      submit:value=>{
-        if(s!==currentSquad || s.q!==q || dialog)return;
-        if(s.choose(i,value))drawSquad();
-      },
-    }));
-    return;
+  const root=$('challenge'), grid=$('answerGrid');
+  const cards=s.people.map((_,i)=>s.questionFor(i));
+  root.dataset.kind=s.q.kind;
+  root.classList.toggle('splitDuel',s.different);
+  root.classList.toggle('pairedGates',s.pair && s.people.some(p=>p.lane));
+  root.classList.toggle('illustrated',cards.some(q=>!!q.q.row[7]));
+  root.classList.toggle('usesPad',cards.some(q=>q.typed));
+  root.classList.toggle('many',cards.some(q=>!q.typed && q.list.length>2));
+  if(!s.different)setFigure($('taskImage'),s.q.q.row[7]);
+  grid.innerHTML=s.people.map((p,i)=>`<div class="lock u${i}"><b></b>${s.different?'<h3 class="sideQuestion"></h3><img class="sideImage" alt="本题配图" hidden><p class="sideSolution" hidden></p>':''}<div></div></div>`).join('');
+  for(const [i,q] of cards.entries()){
+    const cell=grid.children[i], target=cell.lastElementChild, name=s.team?s.activeName:s.people[i].name;
+    if (s.different) {
+      cell.querySelector('.sideQuestion').textContent=q.q.row[0];
+      setFigure(cell.querySelector('.sideImage'),q.q.row[7]);
+    }
+    const submit=value=>{
+      if(s!==currentSquad || s.questionFor(i)!==q || dialog)return;
+      if(s.choose(i,value))drawSquad();
+    };
+    if(q.typed){
+      answerPads[i]=createAnswerPad(target,q,{bind:battleButton,side:i,name,submit});
+      continue;
+    }
+    const shortcuts=s.original ? extendedKeys(s.team,i) : s.team ? ['←','→'] : labels[i];
+    target.className='pickList';
+    if(s.people[i].lane){
+      target.classList.add('laneList');
+      target.style.setProperty('--ports',q.list.length);
+      target.dataset.size=q.list.some(text=>text.length>6)?'long':'short';
+    }
+    target.innerHTML=q.list.map((_,j)=>`<button data-side="${i}" data-answer="${j}"><kbd>${shortcuts[j]}</kbd><span></span></button>`).join('');
+    for(const [j,el] of [...target.children].entries()) {
+      el.querySelector('span').textContent=q.list[j];
+      el.setAttribute('aria-label',name+'，'+shortcuts[j]+'，'+q.list[j]);
+      if(s.people[i].lane){
+        el.dataset.gate=String(j);
+        el.setAttribute('aria-pressed','false');
+        el.setAttribute('aria-label',`${name} 第 ${j+1} 道门，${shortcuts[j]}，${q.list[j]}`);
+      }
+      battleButton(el,()=>submit(j));
+    }
   }
-  $('challenge').classList.toggle('many', s.q.list.length > 2);
-  $('answerGrid').innerHTML = s.people
-    .map(
-      (p, i) =>
-        `<div class="lock u${i}"><b></b><div>${s.q.list.map((value, j) => `<button data-side="${i}" data-answer="${j}"><kbd>${s.original ? extendedKeys(s.team, i)[j] : s.team ? ['←', '→'][j] : labels[i][j]}</kbd><span></span></button>`).join('')}</div></div>`,
-    )
-    .join('');
-  all('[data-answer]').forEach((el) =>
-    (() => {
-      const side = +el.dataset.side,
-        answer = +el.dataset.answer;
-      el.setAttribute('aria-label', (s.team ? s.activeName : s.people[side].name) + '，' + el.querySelector('kbd').textContent + '，' + s.q.list[answer]);
-      battleButton(el, () => {
-        if (s !== currentSquad || s.state !== 'question') return;
-        s.choose(side, answer);
-        drawSquad();
-      });
-    })(),
-  );
 }
 function matchEvent(raw, v) {
   const k = commonSignal(raw);
@@ -2420,14 +2606,9 @@ function matchEvent(raw, v) {
     tone(485, 0.15, 910);
     showFeedback = false;
     $('challenge').scrollTop = 0;
-    text('task', s.q.q.row[0]);
+    text('task', s.different ? '' : s.q.q.row[0]);
     $('challenge').classList.remove('reveal');
     text('feedback', '');
-    all('[data-answer]').forEach((el) => {
-      el.classList.remove('yes', 'no');
-      el.querySelector('span').textContent = s.q.list[+el.dataset.answer];
-      el.disabled = false;
-    });
   } else if (k === 'answer') {
     $('explainNext').hidden = !!s.lesson || !explaining(s);
     if (v.every(Boolean)) {
@@ -2438,11 +2619,18 @@ function matchEvent(raw, v) {
     }
     $('challenge').classList.add('reveal');
     all('[data-answer]').forEach((el) => {
-      const a = +el.dataset.answer;
-      el.classList.toggle('yes', a === s.q.right);
-      el.classList.toggle('no', a !== s.q.right && s.people[+el.dataset.side].answer === a);
+      const a = +el.dataset.answer, i = +el.dataset.side, q = s.questionFor(i);
+      el.classList.toggle('yes', a === q.right);
+      el.classList.toggle('no', a !== q.right && s.people[i].answer === a);
     });
-    text(
+    if(s.different){
+      for(const [i,cell] of [...$('answerGrid').children].entries()){
+        const row=s.questionFor(i).q.row, solution=cell.querySelector('.sideSolution');
+        solution.hidden=false;
+        solution.textContent=`正解　${answerText(row)}${row[5]?'　·　'+row[5]:''}`;
+        cell.scrollTop=0;
+      }
+    } else text(
       'feedback',
       (s.practice ? (v[0] ? '补答成功 · 不计分　' : '补答不计分　') : s.judgment === 'show' ? '展示不计分　' : s.answerSync ? '双星合击！　' :
         s.lesson ? v[0] ? `本组 +${s.records.at(-1).points} 分　` : `复习方向 · ${s.q.q.name}　` : '') +
@@ -2585,7 +2773,7 @@ function drawSquad() {
     }
     if (question) {
       const card = $('answerGrid').children[i];
-      const locked = p.answer !== null;
+      const locked = p.answer !== null, crossing = p.lane?.locked >= 0;
       setLabel(
         card.querySelector('b'),
         (s.team ? s.activeName : p.name) +
@@ -2593,14 +2781,14 @@ function drawSquad() {
         (reveal
           ? s.judgment === 'show' ? '教学展示' : !locked
             ? '超时'
-            : p.answer === s.q.right
+            : p.answer === s.questionFor(i).right
               ? '答对了 ✓'
               : '答错了'
           : s.discussing ? '讨论中 · 已停表' : s.awaiting && !locked ? '时间到 · 等待揭晓' : locked
             ? '已锁定 ✓'
-            : '请选择'),
+            : crossing ? '穿门中' : s.pair && !s.left ? '时间到' : p.lane ? '请选择航道' : '请选择'),
       );
-      const disabled = reveal || locked || s.awaiting || s.discussing;
+      const disabled = reveal || locked || crossing || s.awaiting || s.discussing || (s.pair && !s.left);
       if(answerPads[i]){
         const label=s.team?s.activeName:p.name;
         const pad=answerPads[i].root;
@@ -2610,6 +2798,10 @@ function drawSquad() {
       }
       for (const el of card.lastElementChild.children) {
         if (el.disabled !== disabled) el.disabled = disabled;
+        if (el.hasAttribute('data-gate')) {
+          const selected = String(!reveal && p.lane?.selected===Number(el.dataset.gate));
+          if (el.getAttribute('aria-pressed')!==selected) el.setAttribute('aria-pressed',selected);
+        }
         if (s.lesson) toggleClass(el, 'chosen', s.awaiting && +el.dataset.answer === p.answer);
         if (s.lesson && el.dataset.concealed !== String(s.concealed)) {
           el.dataset.concealed = String(s.concealed);
@@ -2633,7 +2825,8 @@ function drawSquad() {
     return;
   }
   if (question) {
-    text('roundLabel', reveal ? '本轮揭晓' : `${s.q.q.name}　/　${Math.ceil(s.left)} 秒`);
+    const gateHint=$('challenge').classList.contains('pairedGates') ? '战机穿门 · ' : '';
+    text('roundLabel', reveal ? '本轮揭晓' : `${gateHint}${s.different ? '红蓝不同题' : s.q.q.name}　/　${Math.ceil(s.left)} 秒`);
     meterWidth(lessonBar, reveal ? 0 : (s.left / (s.limit || s.delay)) * 100);
   }
   text(
@@ -2667,6 +2860,7 @@ function squadPause() {
     ],
     hide,
   );
+  questionControl(currentSquad);
 }
 function matchReport(reopen=null) {
   const s = currentSquad;
@@ -2828,7 +3022,7 @@ function squadKey(e) {
     const key = k.replace(/^(Digit|Numpad|Key)/, '');
     for (const [i] of s.people.entries()) {
       const v = extendedKeys(s.team, i).indexOf(key);
-      if (v >= 0 && v < s.q.list.length) {
+      if (v >= 0 && !s.questionFor(i).typed && v < s.questionFor(i).list.length) {
         e.preventDefault();
         s.choose(i, v);
         drawSquad();
@@ -2849,7 +3043,7 @@ function squadKey(e) {
   e.preventDefault();
   if (e.repeat) return;
   const [i, v] = acts[k];
-  if (s.state === 'question' && v < 2) {
+  if (s.state === 'question' && v < 2 && !s.questionFor(i).typed) {
     s.choose(i, v);
     drawSquad();
   } else if (s.state === 'run' && s.pair) {
@@ -2875,25 +3069,43 @@ onFlightCanvas('pointermove', (e) => {
   }
 });
 onFlightCanvas('lostpointercapture', () => (orbitDrag = null));
+function cancelPairDrag(id) {
+  const drag=pairPointers.get(id);
+  if (!drag) return;
+  pairPointers.delete(id);
+  const {s,side,lane,previous,moved}=drag;
+  if (moved && lane && s===currentSquad && s.people[side].lane===lane) s.cancelGate(side,previous);
+}
 function trackTouch(e) {
   const s = currentSquad;
-  if (refit || !s?.pair || phase !== 'squad' || dialog || s.state !== 'run') return;
+  if (refit || !s?.pair || phase !== 'squad' || dialog) return;
   if (e.type === 'pointerdown') {
+    if (e.button!==0) return;
     const side = Number(e.clientX >= innerWidth / 2);
-    // Only one active touch can control each pilot.
-    if ([...pairPointers.values()].includes(side)) return;
+    const lane = s.people[side].lane;
+    if (s.state==='question' ? !lane || lane.locked>=0 : s.state!=='run' || s.auto) return;
+    // Only one active touch can control each pilot. Crossing the centre does not swap seats.
+    for (const other of pairPointers.values()) if(other.side===side) return;
     canvas.setPointerCapture(e.pointerId);
-    pairPointers.set(e.pointerId, side);
+    pairPointers.set(e.pointerId,{s,side,...gatePress(e,s,lane)});
   }
-  if (pairPointers.has(e.pointerId))
-    s.move(
-      pairPointers.get(e.pointerId),
-      (e.clientX - innerWidth / 2) / Math.min(innerWidth * 0.351, innerHeight * 0.464),
-    );
+  const drag=pairPointers.get(e.pointerId);
+  if (!drag || drag.s!==s) return;
+  const {side,lane}=drag;
+  if (s.state==='run' && !lane) {
+    if (e.type!=='pointerup') s.move(side,(e.clientX-innerWidth/2)/flightHalfWidth(innerWidth,innerHeight));
+  } else if (s.state==='question' && lane && s.people[side].lane===lane && lane.locked<0) {
+    if (Math.abs(e.clientX-drag.start)>=8) drag.moved=true;
+    if (drag.moved) s.aimGate(side,lanePointer(world.projectLane(lane,s),e.clientX,e.clientY));
+    if (e.type==='pointerup') {
+      const hit=releasedGate(drag,e,s);
+      if (hit>=0) s.choose(side,hit);
+    }
+  }
+  if (e.type==='pointerup') pairPointers.delete(e.pointerId);
 }
-onFlightCanvas('pointerdown', trackTouch);
-onFlightCanvas('pointermove', trackTouch);
-onFlightCanvas('lostpointercapture', (e) => pairPointers.delete(e.pointerId));
+for(const type of ['pointerdown','pointermove','pointerup']) onFlightCanvas(type,trackTouch);
+for(const type of ['pointercancel','lostpointercapture']) onFlightCanvas(type,e=>cancelPairDrag(e.pointerId));
 function rosterDialog(key) {
   const back = () => setupGame(key);
   show(
@@ -2960,7 +3172,7 @@ function rosterDialog(key) {
       if (id === revision) feedback.textContent = e.message;
     }
   };
-  n.onchange = reset;
+  n.onchange = () => rows || paste.value.trim() ? previewList() : reset();
   $('shuffleNames').onclick = previewList;
   use.onclick = () => {
     if (!preview) return;
@@ -2978,12 +3190,31 @@ function stopPreview() {
   turbine?.adjust(0,false);
   music(0);
 }
+function setReading(scope, key, value) {
+  let storeKey;
+  if (key === 'tone') {
+    reading.tone=value;
+    $('app').dataset.board=value;
+    storeKey='boardTone.v1';
+  } else {
+    reading[scope][key]=value;
+    storeKey=scope+(key==='mode'?'Answer.v1':'ReadPause.v1');
+    if (key==='pause') {
+      if (scope==='solo' && game && phase==='play') flightInput('setReadPause', Number(value));
+      if (scope==='pair' && currentSquad?.pair && phase==='squad') {
+        currentSquad.readPause=value;
+        readingSpeed(currentSquad);
+      }
+    }
+  }
+  if (!save(storeKey,value)) displayStatus('本次设置仅在本页生效。');
+}
 function editTiming(scope) {
   const lesson = scope === 'lesson', p = classroom.currentPlan();
   const model = lesson ? { ...timingFor(scope,p.timing), delay:answerLimit(p.delay,blueprints[p.type][4]),
     lecture:p.lecture, original:p.original, defaultDelay:blueprints[p.type][4] }
     : { ...timings[scope], lecture:lectureMode, original:originalOptions, defaultDelay:12 };
-  timingPanel({ scope, model, select:editTiming, hasDefault:timings.lesson.useDefault,
+  timingPanel({ scope, model, reading, setReading, select:editTiming, hasDefault:timings.lesson.useDefault,
     persist(value) {
       const timing = timingFor(scope, value);
       if (lesson) {
@@ -3038,12 +3269,14 @@ function updateFrameStats() {
 }
 function comfortPanel(back = hide, scope = 'solo') {
   const edit = phase === 'home';
+  const liveScope = currentSquad ? (currentSquad.pair?'pair':'team') : 'solo';
   const knobs = [['music','背景音乐'],['engine','引擎声音'],['effects','答题与战斗音效'],['flashes','受击与大招闪光']];
   const reopen = () => comfortPanel(back, document.querySelector('[data-pace][aria-pressed=true]')?.dataset.pace || scope);
   show('NOVA  /  SETTINGS',edit ? '游戏设置' : '画面与声音', `<div class="desk soundDesk ${edit?'controlsGrid':''}">
     ${edit?'<section><h3 class="courseTitle"><i>01</i>出题节奏<button id="jumpAV" class="textKey sectionJump">画面与声音 ↓</button></h3><div id="paceEditor"></div></section>':''}
     <section class="avSection"><h3 class="courseTitle">${edit?'<i>02</i>':''}视听设置${edit?'<button id="jumpTiming" class="textKey sectionJump">出题节奏 ↑</button>':''}</h3>
     ${edit ? '' : `<details class="frameDetails"><summary id="frameRate"></summary><small id="frameStats"></small></details>`}
+    ${edit?'':answerSelector(reading,liveScope,true)}
     <div class="deskFields duo displayControls"><label>显示模式<select id="rendererChoice"><option value="3d">3D 战场</option><option value="2d">轻量 2D</option></select></label>
     <label>3D 画质<select id="quality"><option value="auto">自动</option><option value="high">精细</option><option value="medium">流畅</option></select></label></div>
     <div class="pilotNav"><label class="switch"><input id="masterSound" type="checkbox" ${sound?'checked':''}>开启声音</label><button id="listen" class="plainKey">试听 3 秒</button></div>` +
@@ -3052,6 +3285,7 @@ function comfortPanel(back = hide, scope = 'solo') {
     <small>固定地平线后，3D 转弯时只有战机倾斜。系统开启“减少动态效果”会关闭震动。答题时音乐自动降低。</small><div id="mixStatus" role="status"></div></section></div>`,
     [['恢复视听',()=>{ Object.assign(comfort,preferences); update(); reopen(); }],['课堂静音预设',()=>{Object.assign(comfort,{ music:0, engine:0, effects:0, flashes:15, shake:false, levelHorizon:true, contrast:true }); update(); reopen(); }],['完成',back,true]],back);
   $('panel').className='academy settingsDesk' + (edit?'':' compactDesk');
+  if (!edit) bindAnswerSelector(setReading);
   if (edit) {
     editTiming(scope);
     $('jumpAV').onclick = () => {
@@ -3111,7 +3345,13 @@ function comfortPanel(back = hide, scope = 'solo') {
   };
 }
 // Short-lived student references stay outside the saved lesson and anonymous report.
-const pickPilot=params=>chooseStudent({show,shelf:library.classes,manage:classroom.rosterEditor,...params});
+function pickPilot(params) {
+  chooseStudent({show,shelf:library.classes,...params,manage:()=>{
+    const current = library.classes.privateItems[$('studentClass')?.value];
+    const reopen = item=>pickPilot({...params,classUid:item?.hangar?.uid || current?.hangar.uid});
+    classroom.rosterEditor({back:()=>reopen(),pick:reopen});
+  }});
+}
 function openLeague(back=hide,uid){
   rankings({show,shelf:library.classes,back,uid,manage:classroom.rosterEditor,
     inspect:(ref,returnTo)=>bay(ref,{inspect:true,back:returnTo})});
@@ -3215,15 +3455,27 @@ function settleCrew(s,abort=false){
   next();
 }
 
-const library = createBankDesk({show,banks,replaceActive(oldRows,newRows) {
-  if (custom===oldRows) useInHall(newRows);
-  library.replaceLesson?.(oldRows,newRows);
-}});
+const library = createBankDesk({show,banks,
+  onlyMine: read('mineOnly.v1',false)===true, rememberFilter:value=>save('mineOnly.v1',value),
+  activeBank:()=>custom, rememberedBank:()=>read('customBank',''),
+  replaceActive(oldRows,newRows,previous,fallback) {
+    // Removing a temporary deck should not replace next session's remembered choice.
+    if (custom===oldRows) useInHall(newRows || fallback?.rows || null,0,false,!!(newRows || previous?.saved));
+    // Renaming or removing the remembered bank must also work while using a one-page file.
+    if (previous?.saved && read('customBank','')===previous.name && (custom!==newRows || !newRows)) {
+      const next = library.find(newRows) || fallback;
+      if (!save('customBank',next?.saved ? next.name : '')) displayStatus('无法保存下次打开的题库选择。');
+      if (!next?.saved && !newRows) {subject=0;save('bank',0);}
+    }
+    library.replaceLesson?.(oldRows,newRows);
+  },
+});
 if (library.first) { quiz=true;useInHall(library.first); }
 else {
   const remembered = read('customBank', '');
-  const savedBank = remembered && library.byName(remembered);
+  const savedBank = (remembered && library.byName(remembered)) || (library.onlyMine && library.items[0]);
   if (savedBank) useInHall(savedBank.rows);
+  else if (remembered) displayStatus('上次的自选题库暂不可用，请重新选择或导入。');
 }
 const classroom = createClassroom({
   library, useInHall, getRewards:()=>rewardPolicy,saveRewards:savePolicy,league:openLeague,
@@ -3234,12 +3486,13 @@ const classroom = createClassroom({
   },
   banks, show, hide, start:beginMatch, draw() { dirty = true; drawSquad(); }, lobby, comfort:comfortPanel,
   leader:()=>({ index:pilot,name:pilots[pilot].name,ship:airframes[pilot][0] }),
-  sources:()=>({groups:grouped,rows:custom}),
+  sources:()=>({groups:grouped,rows:custom,subject}),
   clear(){
     library.clear();
-    save('customBank', '');
+    const savedBank = library.byName(read('customBank','')) || (library.onlyMine && library.items[0]);
     hallUid=voyageRef=null;pairRefs=[null,null];
-    grouped = custom = retryRows = retrySource = setup = null;
+    grouped = retryRows = retrySource = setup = null;
+    custom = savedBank?.rows || null;
     roster = defaultRoster; teamLength = 3;
     lobby(); menu();
   },

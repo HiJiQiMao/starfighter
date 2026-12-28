@@ -11,10 +11,8 @@ ROOT=Path(__file__).resolve().parent
 NAME='星穹战机 3.0'
 PAGE=NAME+'.html'
 BUNDLE=NAME+'-完整项目.zip'
-TEACHER_BUNDLE='教师课堂包-'+NAME+'.zip'
-TEACHER_FOLDER=NAME+'-教师课堂包'
 FILES=[PAGE,'实机预览.jpg','实机飞行演示.webp','README.md','课堂示例/分组示例.csv','课堂示例/题库示例.csv']
-FILES+='package.json package-lock.json build.cjs layout.html style.css super.css game.js library.js classes.js bank.js flight.js squad.js world.js light.js icons.js .gitignore'.split()
+FILES+='package.json package-lock.json build.cjs layout.html style.css super.css game.js library.js classes.js bank.js flight.js lanes.js squad.js world.js light.js icons.js .gitignore'.split()
 FILES+='test.mjs super-test.mjs regression.mjs performance.mjs flow.mjs stress.mjs watch.py browser_watch.py playtest.py preview.py sizes.py light_test.py verify.py classroom_test.py options_test.py test_import.py recovery_test.py campaign.py regression_ui.py ui_clock.py flow_ui.py performance_ui.py release.py'.split()
 FILES+=['art/'+n for n in 'cloudport.svg origin.webp jade.webp dusk.webp orbit.webp MaShanZheng.txt nova00.webp nova03.webp nova08.webp pilots.json questions.json seven.json SheetJS.txt title.woff2 skybreak.mp3 xlsx.full.min.js'.split()]
 
@@ -29,6 +27,7 @@ TEACHER_FILES=[PAGE,'教师使用指南.html',*CLASS_PLANS,'课堂示例/分组�
 MODELS=['art/'+f'{mode}{i}{k}.webp' for mode,n,ls in [('hero',3,[1]),('reverse',3,[1]),('boss',3,range(3)),('drone',4,[0]),('flight',3,range(1,7)),('angle',3,range(1,7))] for i in range(n) for k in ls]
 FILES+=MODELS
 FILES+=['desktop/question-schema.cjs','desktop/hangar-schema.cjs','desktop_portable_test.py','migration_ui.py','fleet.js','fleet-session.js','fleet-controls.js','fleet-rig.js','fleet-hangar.js','fleet_test.mjs','fleet_results.mjs','fleet_ui.py','questions.js','tactics.js','tactical-hud.js','answer-pad.js','patrol.js','question_test.mjs','question_ui.py','tactic_stress.mjs']
+FILES+=['reading.css','.github/build-pages.py','answer_modes_ui.py','pair_gates_ui.py','download_ui.py','bank_switch_ui.py']
 FILES+='star.css deck.css formation.js multiplayer_ui.py renderer_swaps.py patrol_ui.py patrol_soak.py active_time_ui.py sectors.js sector-geometry.js star-flight.js star-map.js star-fx.js arsenal.js barrage.js sector_sky.py star_test.mjs star_ui.py UPGRADE-3.0-LOG.md'.split()
 FILES+=['art/sector'+str(i)+'.webp' for i in range(2,10)]
 
@@ -71,7 +70,8 @@ def verify():
  assert all(key in data for key in ['教师中心','课堂档案','课堂已暂停','教师复盘','错题巩固','备份进度','勋章与称号','回看本局飞行','视听设置','游戏设置','首题前飞行','题间飞行','立即出题','老师发题','nova.sunchase4.'])
  meta=json.loads((ROOT/'package.json').read_text('utf8'))
  lock=json.loads((ROOT/'package-lock.json').read_text('utf8'))
- assert all(item['name']=='nova-sunchase-1' and item['version']=='3.0.0' for item in [meta,lock,lock['packages']['']])
+ assert all(item['name']=='nova-sunchase-1' and item['version']=='3.0.1' for item in [meta,lock,lock['packages']['']])
+ assert f'<meta name="nova-version" content="{meta["version"]}">' in data
  assert json.loads((ROOT/'desktop/package.json').read_text('utf8'))['version']==meta['version']
  for entry in ('index.html','pages/index.html'):
   if (ROOT/entry).is_file():assert (ROOT/entry).read_bytes()==(ROOT/PAGE).read_bytes(),entry
@@ -100,10 +100,8 @@ def prepare_zip(name, folder, files):
 def package():
  verify()
  full=prepare_zip(BUNDLE,NAME,FILES)
- classroom=prepare_zip(TEACHER_BUNDLE,TEACHER_FOLDER,TEACHER_FILES)
  os.replace(full,ROOT/BUNDLE)
- os.replace(classroom,ROOT/TEACHER_BUNDLE)
- print('Verified full project',len(FILES),'files and teacher bundle',len(TEACHER_FILES),'files')
- for name in [PAGE,'教师使用指南.html',FIELD_GUIDE,BUNDLE,TEACHER_BUNDLE]:
+ print('Verified full project',len(FILES),'files')
+ for name in [PAGE,FIELD_GUIDE,BUNDLE]:
   payload=(ROOT/name).read_bytes();print(name,len(payload),'bytes',hashlib.sha256(payload).hexdigest())
 if __name__=='__main__':package()

@@ -1,4 +1,6 @@
-import { makeQuestion, requiresInput, canonical, selectedValue } from './questions.js';
+import { makeQuestion, requiresInput, canonical, selectedValue, canFly, kindOf, promptKey } from './questions.js';
+import { cruiseReading } from './patrol.js';
+import { aimLane, restoreAim, takeLane, laneState, advanceLane, approachQuestion, beginReading, endReading, readingSpeed } from './lanes.js';
 import { answerLimit, timingFor, timingDefaults } from './timing.js';
 'use strict';
 import { seedRandom } from './lesson.js';
@@ -359,6 +361,8 @@ class Flight {
     this.laserTime = 1.7;
     this.pilot = options.pilot || 0;
     this.bank = options.bank || [];
+    this.answerMode = options.answerMode === 'fly' ? 'fly' : 'choice';
+    this.readPause = options.readPause !== false;
     this.deck = [];
     this.quiz = this.bank.length > 0;
     this.correct = 0;
@@ -407,6 +411,8 @@ class Flight {
     this.turn = 0;
     this.alertHold = 0;
     this.questionAt = this.timing.first;
+    this.motionScale=1;
+    this.recovery=this.readFocus=0;
     // Keep the old 31/34 s encounter and its final approach unless the six prompts
     // need more flight time. Long intervals must not leave an empty battlefield.
     const baseDuration = this.mission === 4 ? 31 : 34;
@@ -627,8 +633,22 @@ class Flight {
     }
     return true;
   }
-  question() {
-    if (!this.deck.length) {
+  get canChangeQuestion() {
+    if (this.state!=='question' || !this.gate?.q || this.lane?.locked>=0 || this.gate.left<=0) return false;
+    const old=promptKey(this.gate.q);
+    return this.bank.some(q=>promptKey(q)!==old);
+  }
+  changeQuestion() {
+    if (!this.canChangeQuestion) return false;
+    this.question(true);
+    return true;
+  }
+  question(replacing=false) {
+    if (replacing) {
+      const old=promptKey(this.gate.q);
+      this.deck=this.deck.filter(q=>promptKey(q)!==old);
+      if (!this.deck.length) this.deck=shuffled(this.bank.filter(q=>promptKey(q)!==old),this.random);
+    } else if (!this.deck.length) {
       this.deck = shuffled(this.bank, this.random);
       if (this.deck.length > 1 && this.deck.at(-1) === this.lastQuestion) this.deck.unshift(this.deck.pop());
     }
@@ -644,13 +664,22 @@ class Flight {
       choices = [wrong, wrong];
       choices[right] = q.row[1];
     }
-    let k = ['wing', 'split', 'shield', 'rocket', 'arc', 'power'][this.turn];
-    if (this.stage > 1 && this.turn !== 0) k = this.roll(2)[0];
-    if (!this.pool().includes(k)) k = 'power';
-    this.turn++;
+    let k = this.gate?.k;
+    if (!replacing) {
+      k = ['wing', 'split', 'shield', 'rocket', 'arc', 'power'][this.turn];
+      if (this.stage > 1 && this.turn !== 0) k = this.roll(2)[0];
+      if (!this.pool().includes(k)) k = 'power';
+      this.turn++;
+    }
     this.state = 'question';
-    this.goal = 0;
+    beginReading(this);
+    this.goal = this.x;
+    this.tilt = 0;
     this.gate = { q, right, choices, ...(detail?{detail}:{}), k, left: this.delay, selected: -1, z: 0.31 };
+    if (this.answerMode === 'fly' && canFly(q.row)) {
+      const card = {q, kind:kindOf(q.row), list:choices, right, typed:false};
+      Object.assign(this.gate, laneState(card, this.delay));
+    }
     this.signal('question', this.gate);
   }
   answer(i) {
@@ -663,10 +692,11 @@ class Flight {
     const ok = a.right === i;
     this.answered++;
     this.state = 'run';
+    endReading(this);
     // A danger zone may delay a prompt. Custom gaps start at the actual answer.
     this.questionAt = this.customTiming ? this.t + this.timing.gap : this.timing.first + this.turn * this.timing.gap;
     this.gate = null;
-    this.goal = i === -1 || a.detail ? 0 : i ? 0.58 : -0.58;
+    this.goal = this.x;
     this.safe = Math.max(this.safe, 0.75);
     this.dangerAt = Math.max(this.dangerAt, this.t + 1.1);
     if (ok) {
@@ -678,18 +708,29 @@ class Flight {
     } else this.errors.push({ row: a.q.row, choice: i === -1 ? '未作答' : a.detail ? selectedValue(a.detail,i) : a.choices[i] });
     this.signal('answer', { ok, gate: a, i });
   }
+  setReadPause(value) {
+    this.readPause=!!value;
+    readingSpeed(this);
+  }
+  get lane() {
+    if (this.state === 'question' && this.gate?.kind === 'lane') return this.gate;
+    return this.state === 'run' && this.challenge?.kind === 'lane' ? this.challenge : null;
+  }
+  restoreAim(index) { restoreAim(this, index); }
+  takeLane(index) { return takeLane(this, index); }
   steer(x) {
+    if (this.lane) return aimLane(this, x);
+    if (this.challenge || this.state === 'question') return;
     this.goal = clamp(x, -0.91, 0.91);
-    if (this.state === 'question' && !this.gate.detail) this.gate.selected = Math.abs(x) > 0.13 ? Number(x > 0) : -1;
   }
   tickQuestion(dt) {
+    if (!this.readPause) cruiseReading(this,dt);
     // Let the shockwave finish while the game clock and power-up timers are held.
     if (this.pulseFlash > 0) this.pulseFlash = Math.max(0, this.pulseFlash - dt);
+    if (this.lane) return advanceLane(this, dt, value => this.answer(value ?? -1));
     const a = this.gate;
     a.left = Math.max(0, a.left - dt);
-    this.x += (this.goal - this.x) * (1 - Math.exp(-dt * 13));
-    this.tilt *= Math.exp(-dt * 12);
-    if (!a.left) this.answer(a.selected);
+    if (a.left <= 1e-7) this.answer(-1);
   }
   tick(dt, dir = 0) {
     if (this.state === 'question') {
@@ -707,26 +748,32 @@ class Flight {
     }
     if (this.state !== 'run') return;
     this.t += dt;
-    this.time += dt;
-    this.distance += dt * 82;
-    this.road += dt * 0.38;
+    if (this.quiz && !this.sortie) {
+      let remaining=this.turn<6 ? this.questionAt-this.t : Infinity;
+      for (const h of this.hazards) if(!h.done) remaining=Math.max(remaining,h.t);
+      approachQuestion(this,dt,remaining);
+    }
+    const forward=dt*this.motionScale;
+    this.time += forward;
+    this.distance += forward * 82;
+    this.road += forward * 0.38;
     for (const k of ['safe', 'over', 'chainTime', 'pulseFlash', 'prism', 'freeze', 'beam'])
       this[k] = Math.max(0, this[k] - dt);
     if (!this.chainTime) this.streak = 0;
     if (dir) this.goal = clamp(this.goal + dir * dt * 2.65, -0.9, 0.9);
     const vx = clamp((this.goal - this.x) * 16, -4.25, 4.25);
     this.x += vx * dt;
-    this.tilt += (vx / 4.25 - this.tilt) * (1 - Math.exp(-dt * 10));
+    this.tilt += (vx / 4.25 * (1-this.readFocus) - this.tilt) * (1 - Math.exp(-dt * 10));
     this.fill(dt * 1.9);
     this.advanceRoute(dt);
-    if (this.state !== 'run') return;
+    if (this.state !== 'run' || this.challenge) return;
     const b = this.boss;
     if (this.t >= this.nextOrb) {
       this.orbs.push({ x: this.random() < 0.5 ? -0.61 : 0.61, z: 1 });
       this.nextOrb += this.mission === 4 ? 4.55 : 9.1;
     }
     for (let o of this.orbs) {
-      o.z -= dt * 0.43;
+      o.z -= forward * 0.43;
       if (Math.abs(o.z) < 0.065 && Math.abs(o.x - this.x) < 0.26) {
         this.cash += 5;
         this.points += 300;
@@ -780,8 +827,8 @@ class Flight {
     for (const e of this.foes) {
       e.flash = Math.max(0, e.flash - dt);
       e.slow = Math.max(0, (e.slow || 0) - dt);
-      e.z -= e.speed * dt * (this.freeze ? 0 : e.slow ? 0.32 : 1);
-      if (!this.freeze) this.flyEnemy(e, dt);
+      e.z -= e.speed * forward * (this.freeze ? 0 : e.slow ? 0.32 : 1);
+      if (!this.freeze) this.flyEnemy(e, forward);
       if (e.z < 0.045 && e.z > -0.05 && Math.abs(this.x - e.x) < (e.kind === 'tank' ? 0.19 : 0.12)) {
         this.hurt(e.kind === 'tank' ? 22 : 12);
         e.hp = 0;
@@ -790,7 +837,7 @@ class Flight {
       }
     }
     compact(this.foes, inRange);
-    this.fireWeapons(dt);
+    this.fireWeapons(forward);
   }
   canWarn() { return this.boss || this.t < 30 + this.extension; }
   advanceRoute(dt) {

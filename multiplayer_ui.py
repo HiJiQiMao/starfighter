@@ -19,7 +19,7 @@ window.fill=(sel,v)=>{let e=el(sel);e.value=v;e.dispatchEvent(new Event('input',
 window.gold=()=>ui('#modalActions .gold');
 window.reportNow=()=>until(()=>!!el('#refit')||!el('#modal').hidden,170);
 window.choice=(i,right)=>{
- const text=correct[el('#task').textContent];if(!text)throw Error('unknown task');
+ const text=correct[(el('.u'+i+' .sideQuestion') || el('#task')).textContent];if(!text)throw Error('unknown task');
  const chosen=[...document.querySelectorAll('#answerGrid .u'+i+' button')].find(e=>(e.querySelector('span')?.textContent===text)===right);
  if(!chosen||chosen.disabled)throw Error('unavailable answer');return chosen;
 };
@@ -90,6 +90,7 @@ with sync_playwright() as pw:
             assert not run("outside('#home button,#tools button,#pilots,h1')"),(w,h)
             assert run("[...document.querySelectorAll('#deck button,#actionRow button,#teacherBtn')].every(hitCheck)"),(w,h,'quick buttons')
         size();snap('home');tap('#quickVoyage');tap('#closeBtn');tap('#quickDuel');snap('select');start()
+        assert len(set(p.locator('.sideQuestion').all_inner_texts()))==2
         geometry('duel');tap('#audio');assert run("el('#audio').ariaPressed==='true'");tap('#audio')
         tap('#pauseBtn');paused=run("el('#roundLabel').textContent");run('advance(130)');assert run("el('#roundLabel').textContent")==paused
         tap('#modalActions .gold');touch_pair(False,True);run('challengeNow()');touch_pair(False,True)

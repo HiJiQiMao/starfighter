@@ -1,6 +1,7 @@
 import { sectors, starStage, patterns, objectives, formations, doctrine } from './sectors.js';
 import { airframes } from './interceptor.js';
 import { starCodes } from './campaign.js';
+import { answerSelector, bindAnswerSelector } from './settings.js';
 const two = n => String(n).padStart(2, '0');
 const height = [54, 40, 43, 59, 51, 36, 40, 58, 50, 32];
 const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
@@ -8,7 +9,7 @@ const title = id => id === 100 ? '100' : two(id);
 const weapons = ['穿甲重炮', '追踪电弧', '冰晶僚机'];
 const countStars = data => data.stars.reduce((sum,n)=>sum+n,0);
 const $ = id => document.getElementById(id);
-export function showStarMap({show, exit, data, selected, pilot, quiz, launch, pickBank, subject, bindStudent, student}) {
+export function showStarMap({show, exit, data, selected, pilot, quiz, launch, pickBank, subject, bindStudent, student, reading, setReading}) {
   let active = selected || data.unlocked, craft = pilot;
   const select = (id, focus) => {
     const route = starStage(id), area = sectors[route.sector.index];
@@ -41,7 +42,7 @@ export function showStarMap({show, exit, data, selected, pilot, quiz, launch, pi
         </div>
         <div class="starCraft">${airframes.map(([name],i)=>`<button data-craft="${i}" aria-pressed="${craft===i}" ${student?'disabled':''} title="${doctrine[i].join(' → ')}"><img alt="" src="${vehicleAssets['angle'+i+'1']}"><strong>${name}</strong><small>${weapons[i]}</small></button>`).join('')}</div>
       </section>
-      <div class="starPlan">${bindStudent?'<button id="starStudent"></button>':''}${pickBank?`<div class="starSwitch"><button data-voyage="quiz" aria-pressed="${quiz}">答题空战</button><button data-voyage="rush" aria-pressed="${!quiz}">纯空战</button></div>${quiz?'<button id="starBank"></button>':''}`:''}<span>${ready?quiz?'飞过答案门，蓄能破盾':'左右移动穿过强化门，蓄满能量释放大招':'预览中，请先通过第 '+(id-1)+' 关'}</span></div>
+      <div class="starPlan">${bindStudent?'<button id="starStudent"></button>':''}${pickBank?`<div class="starSwitch"><button data-voyage="quiz" aria-pressed="${quiz}">答题空战</button><button data-voyage="rush" aria-pressed="${!quiz}">纯空战</button></div>${quiz?'<button id="starBank"></button>'+answerSelector(reading):''}`:''}<span>${ready?quiz?'长题和复杂题使用固定题板':'左右移动穿过强化门，蓄满能量释放大招':'预览中，请先通过第 '+(id-1)+' 关'}</span></div>
     </section>`;
     show('NOVA  /  STAR CHART','星域远征',map,[
       ['返回',exit],
@@ -66,6 +67,7 @@ export function showStarMap({show, exit, data, selected, pilot, quiz, launch, pi
       select(active,`[data-voyage="${b.dataset.voyage}"]`);
     });
     if($('starBank')){
+      bindAnswerSelector(setReading);
       $('starBank').textContent=`题库 · ${subject}　›`;
       $('starBank').onclick=()=>pickBank(active,craft,quiz);
     }

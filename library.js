@@ -1,6 +1,6 @@
 import { labels, answerText, kindOf, questionTable, rawQuestionRows, maximumImage, imageType } from './questions.js';
 import {createClasses} from './classes.js';
-import {normalizeRows, sample, worksheet, downloadCsv, spreadsheet} from './bank.js';
+import {normalizeRows, sample, questionSheet, downloadCsv, spreadsheet} from './bank.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;");
@@ -48,20 +48,28 @@ function download(name, data, type) {
   setTimeout(()=>URL.revokeObjectURL(a.href), 60000);
 }
 
+const version = typeof document !== 'undefined' && document.querySelector('meta[name="nova-version"]')?.content;
 async function courseHtml(json) {
   let source;
   if (pristine) source = '<!doctype html>\n' + pristine.outerHTML;
   else {
-    const response = await fetch('./星穹战机 3.0.html');
+    const response = await fetch(`./星穹战机 3.0.html?v=${version}`,{cache:'no-cache'});
     if (!response.ok) throw Error('离线模板下载失败，请检查网络，或先导出 JSON。');
     source = await response.text();
   }
+  if (!source.includes(`<meta name="nova-version" content="${version}">`))
+    throw Error('离线文件与当前版本不一致，请刷新网页后再试。');
   if (!slot.test(source) || !source.includes('id="sheetSource"') || !source.includes('id="battleScore"'))
     throw Error('未找到完整的离线模板，请更新页面或先导出 JSON。');
   return source.replace(slot, () => '<script id="novaCourse" type="application/json">' +
     json.replaceAll('<','\\u003c') + '</script>');
 }
 
+// Export a clean game, never a snapshot of the open classroom or an attached deck.
+export async function downloadOffline() {
+  const html = await courseHtml('');
+  download(`星穹战机-${version}-离线版.html`,html,'text/html;charset=utf-8');
+}
 async function courseData(file) {
   if (!file.size || file.size > 64*1024*1024) throw Error('课件不能为空或超过 64 MB。');
   const raw = await file.text();
@@ -84,7 +92,7 @@ async function readCourse(file) {
   return {items, hasClasses:!!data.classes?.length};
 }
 
-export function createBankDesk({show, banks, replaceActive}) {
+export function createBankDesk({show, banks, replaceActive, activeBank, rememberedBank, onlyMine=false, rememberFilter}) {
   let savedText = '', error = '', decks = [];
   const unique = (name, list=decks) => {
     name = tidy(name) || '新题库';
@@ -118,6 +126,37 @@ export function createBankDesk({show, banks, replaceActive}) {
       if (!first) throw Error();
     } catch { error = '随附题库损坏，请重新导出课件。'; }
   } else restore();
+  // A shared course and temporary imports must not change another teacher's preferences.
+  if (attached || !decks.length) onlyMine = false;
+  function filterMine(value) {
+    onlyMine = !!(value && decks.length);
+    if (!attached && writable && (!onlyMine || decks.some(d=>d.saved))) rememberFilter?.(onlyMine);
+  }
+  function filterControl() {
+    return `<label class="mineFilter"><input id="mineOnly" type="checkbox" ${onlyMine?'checked':''}>只显示我的题库</label>`;
+  }
+  // Saving and a one-session import are distinct actions, including on a public PC.
+  // Reading a file or opening an edit preview never writes it to browser storage.
+  function bindUse(use) {
+    const main = document.querySelector('#modalActions .gold');
+    const once = document.createElement('button');
+    once.id = 'useOnce';
+    once.textContent = '仅本页使用';
+    once.onclick = () => use(false);
+    main.before(once);
+    return rows => {
+      const pending = rows?.length && !find(rows)?.saved;
+      const canStore = !!(pending && writable);
+      once.hidden = !canStore || !!portable;
+      main.textContent = canStore ? '保存并使用' : pending && !portable ? '仅本页使用' : '使用题库';
+      main.onclick = () => use(canStore);
+    };
+  }
+  function usageNote() {
+    if (attached) return '独立课件请下载新 HTML 保存。';
+    if (!writable) return error;
+    return portable ? '使用后自动保存到游戏文件 / 课堂数据。' : '保存后下次自动选用这份题库。公共电脑可选「仅本页使用」。';
+  }
 
   function commit(next) {
     if (next.length>100) throw Error('本页最多保留 100 份题库，请先整理。');
@@ -142,15 +181,54 @@ export function createBankDesk({show, banks, replaceActive}) {
       savedText = saved.length || portable ? text : '';
     }
     decks = next;
+    if (!decks.length && onlyMine) filterMine(false);
+    else if (onlyMine && !before.length && saved.length) filterMine(true);
+    else if (onlyMine && before.length && !saved.length && !attached) rememberFilter?.(false);
+  }
+  function deleteButton(item, id) {
+    return `<button class="deleteBank" type="button" data-delete-bank="${id}" aria-label="删除题库 ${esc(item.name)}">删除</button>`;
+  }
+  function confirmRemove(item, cancel, done, dirty=false) {
+    const others = decks.filter(d=>d!==item).reverse();
+    const next = others.find(d=>d.saved && d.name===rememberedBank?.()) || others.find(d=>d.saved) || others[0];
+    const current = activeBank?.()===item.rows;
+    const effect = current ? next ? `删除后改用「${next.name}」${next.saved?'':'（仅本页）'}。`
+      : '这是最后一份自选题库，删除后将恢复内置的全科挑战。' : '当前使用的题库保持不变。';
+    const detail = `将删除「${item.name}」的 ${item.rows.length} 道题${dirty?'及未保存的修改':''}。`;
+    const note = attached ? '只移除本页副本，原课件和班级不受影响。' : '原文件、已存课堂档案、班级和学生机库不受影响。';
+    const remove = () => {
+      try {
+        if (!decks.includes(item)) throw Error('这份题库已经变更，请返回重新选择。');
+        commit(decks.filter(d=>d!==item));
+      } catch (e) { $('deleteError').textContent=e.message; return; }
+      replaceActive(item.rows,null,item,next);
+      done(next,'已删除「'+item.name+'」。'+effect);
+    };
+    show('NOVA  /  BANKS','删除题库？',`<div class="desk bankDesk removeNotice"><p>${esc(detail)}</p><p>${esc(effect)}</p><small>${note}</small><div id="deleteError" class="libAlert" role="alert"></div></div>`,
+      [['取消',cancel],['确认删除',remove,true]],cancel);
+    $('panel').className='academy libraryPanel compactDesk';
+    $('modalActions').firstElementChild.focus({preventScroll:true});
   }
   function accept(rows, name, pin=false) {
     const existing = find(rows);
     const saved = !!(pin || (portable && writable));
+    if (!existing && saved) {
+      const base = tidy(name) || '新题库';
+      const prefix = base.slice(0,41);
+      let encoded;
+      for (const deck of decks) {
+        if (!deck.saved || deck.rows.length !== rows.length) continue;
+        const copy = deck.name.startsWith(prefix) && /^ \([0-9]+\)$/.test(deck.name.slice(prefix.length));
+        if (deck.name !== base && !copy) continue;
+        encoded ??= JSON.stringify(rows);
+        if (JSON.stringify(deck.rows) === encoded) return deck.rows;
+      }
+    }
     if (!existing) commit([...decks,{name:unique(name),rows,saved}]);
     else if (saved && !existing.saved) commit(decks.map(d=>d===existing ? {...d,saved} : d));
     return rows;
   }
-  function open({rows, name, apply, back, warnings=[], pin=false, subject=0}) {
+  function open({rows, name, apply, back, warnings=[], subject=0}) {
     const built = banks.map(([title,questions])=>({name:title.split(' ')[0],rows:questions,builtin:true}));
     let pending = rows && !find(rows) ? {rows,name:unique(name || '当前课堂'),pending:true} : null;
     // Keep the outer import preview in sync after saving, renaming or deleting its bank.
@@ -158,19 +236,18 @@ export function createBankDesk({show, banks, replaceActive}) {
     function returnToPreview() {
       if (!previewChanged) return back();
       const item=find(previewRows);
-      back(item ? {rows:item.rows,name:item.name,subject:0,warnings:[],pin:item.saved} : null);
+      back(item ? {rows:item.rows,name:item.name,subject:0,warnings:[]} : null);
     }
     let selected = pending || find(rows) || decks[0] || built[Math.max(0,subject-1)];
-    let working, draftName, dirty, page, query, checked, keep, notices;
+    let working, draftName, dirty, page, query, checked, notices;
     // A batch lives only in this editor. Pinning it is explicit on shared computers.
     // Match by object identity so that an old bank with the same title can never be included.
     let batch=null;
-    function begin(item, alert='', warningsForFile=null) {
+    function begin(item, alert='', warningsForFile=null, imported=false) {
       selected=item;
       working=item.rows.slice();
       draftName=item.builtin ? unique(item.name+' 副本') : item.name;
-      dirty=false; page=0; query='';checked=new Set();
-      keep = item.saved || !!(portable && writable) || (item===pending && pin);
+      dirty=imported; page=0; query='';checked=new Set();
       notices=warningsForFile || (item===pending ? warnings : []);
       list(alert);
     }
@@ -193,9 +270,8 @@ export function createBankDesk({show, banks, replaceActive}) {
       if (dirty) confirmAction('放弃本次修改？','尚未保存的题目和名称将丢失。','放弃修改',fn,()=>list());
       else fn();
     }
-    function save(use, persist = keep) {
+    function save(use, shouldSave) {
       if (!working.length) return alert('请先添加题目。');
-      const shouldSave = !!(persist || (use && dirty && writable));
       if (use && !dirty && !selected.builtin && find(selected.rows) && (!shouldSave || selected.saved)) return apply(selected.rows);
       try {
         if (selected.builtin && !dirty && use) return apply(selected.rows,true,built.indexOf(selected)+1);
@@ -205,18 +281,24 @@ export function createBankDesk({show, banks, replaceActive}) {
         commit(current ? decks.map(d=>d===selected? item:d) : [...decks,item]);
         if (selected.rows===previewRows) {previewRows=item.rows;previewChanged=true;}
         if (selected===pending) pending=null;
-        if (current && item.rows!==selected.rows) replaceActive(selected.rows,item.rows);
+        if (current && (item.rows!==selected.rows || item.saved!==selected.saved || item.name!==selected.name)) replaceActive(selected.rows,item.rows,selected);
         if (use) return apply(item.rows);
-        begin(item,shouldSave?'已保存「'+item.name+'」。':'已存到本页，离开前请导出课件。');
+        begin(item,shouldSave?'已保存「'+item.name+'」。点「使用题库」切换到这份题库。':'已存到本页，离开前请导出课件。');
       } catch(e) {alert(e.message);}
     }
+    function useLabel() {
+      if (!dirty && (selected.saved || selected.builtin)) return '使用题库';
+      return writable ? '保存并使用' : '仅本页使用';
+    }
+    const filePicker = label => `<label class="fileKey plainKey">${label}<input type="file" id="libFile" accept=".xlsx,.xls,.csv,.tsv,.json,.html,.htm"></label>`;
     function list(message='') {
-      const options=[...decks,...(pending && !decks.some(d=>d.rows===pending.rows) ? [pending] : []),...built];
+      const options=[...decks,...(pending && !decks.some(d=>d.rows===pending.rows) ? [pending] : []),...(onlyMine?[]:built)];
       if (!options.includes(selected)) options.unshift(selected);
       const selectedIndex = options.indexOf(selected);
       const choose = options.map((d,i)=>`<option value="${i}" ${i===selectedIndex?'selected':''}>${d.builtin?'内置':d.saved?(portable?'随身':'本机'):'本页'} · ${esc(i===selectedIndex && !d.builtin ? draftName : d.name)}（${i===selectedIndex?working.length:d.rows.length}）</option>`).join('');
       const deleting = decks.includes(selected);
-      const canPin=!portable&&writable&&!dirty&&deleting&&!selected.saved;
+      const canUseOnce = !portable && writable && !selected.saved && (dirty || !selected.builtin);
+      const canPin=canUseOnce && !dirty && deleting;
       const pinItems=canPin&&batch?.has(selected)?decks.filter(d=>batch.has(d)&&!d.saved):[];
       const pinNote=canPin?' 仅本页可用，刷新前点「保存到本机」保留当前题库。':'';
       screen('题库管理',`
@@ -224,7 +306,7 @@ export function createBankDesk({show, banks, replaceActive}) {
           <select id="libPicker" aria-label="切换题库">${choose}</select>
           ${button('libNew','新建')}${button('libRename','改名')}
           ${deleting?button('libRemove','删除题库'):''}
-          <label class="fileKey plainKey">导入题库 / 课件<input type="file" id="libFile" accept=".xlsx,.xls,.csv,.tsv,.json,.html,.htm"></label>
+          ${filePicker('导入题库 / 课件')}
         </div>
         <div class="libNote">${esc(error || (attached ? '独立课件 · 修改后请下载新 HTML，原文件保持不变。' :
           portable ? '保存位置　游戏文件 / 课堂数据 / 随身题库.json' : '本机题库会保留在此浏览器，清场不删除。公共电脑请仅在本页使用。'))}
@@ -234,16 +316,19 @@ export function createBankDesk({show, banks, replaceActive}) {
           ${button('libAdd','＋ 添加题目')}${button('libBatch','批量删除')}${button('libExport','导出课件')}
         </div>
         <div id="libInfo" role="status">${esc(message || (selected.builtin?'内置题库可查看，修改后另存为副本。':'查看答案前请暂停投屏。'))}${pinNote}</div>
+        ${canUseOnce?button('libUseOnce','仅本页使用'):''}
         ${pinItems.length>1?button('libPinBatch',`把这批 ${pinItems.length} 份题库保存到本机`):''}
         ${notices.length?`<details><summary>导入时跳过 ${notices.length} 行，查看原因</summary>${notices.map(n=>`<div>${esc(n)}</div>`).join('')}</details>`:''}
         <div class="libPages"><label class="switch"><input type="checkbox" id="libAll">全选本页</label>
         <span id="libCount" role="status"></span>${button('libPrev','上一页')}${button('libNext','下一页')}</div>
         <div id="libRows"></div>`,
-        [['返回',()=>leave(returnToPreview)],[!writable?'保存到本页':portable?'保存到文件夹':'保存到本机',()=>save(false,writable)],['使用题库',()=>save(true),true]],()=>leave(returnToPreview));
+        [['返回',()=>leave(returnToPreview)],[!writable?'保存到本页':portable?'保存到文件夹':'保存到本机',()=>save(false,writable)],[useLabel(),()=>save(true,writable),true]],()=>leave(returnToPreview));
+      if (canUseOnce) $('libUseOnce').onclick=()=>save(true,false);
       if($('libPinBatch'))$('libPinBatch').onclick=()=>{
         try {
           const pins=new Map(pinItems.map(d=>[d,{...d,saved:true}]));
           commit(decks.map(d=>pins.get(d)||d));
+          for (const d of pins.keys()) replaceActive(d.rows,d.rows);
           batch=null;
           begin(pins.get(selected),`已保存这批 ${pins.size} 份题库到本机。`);
         } catch(e){alert(e.message);}
@@ -258,17 +343,15 @@ export function createBankDesk({show, banks, replaceActive}) {
       $('libExport').onclick=exportDialog;
       $('libBatch').onclick=()=>remove([...checked]);
       if ($('libFolder')) $('libFolder').onclick=()=>{if(!portable.open())alert('无法打开课堂数据文件夹。');};
-      if ($('libRemove')) $('libRemove').onclick=()=>confirmAction('删除题库？',
-        '将移除「'+selected.name+'」的 '+selected.rows.length+' 道题和本次修改。原始表格不受影响。',
-        '确认删除',()=>{
-          try {
-            commit(decks.filter(d=>d!==selected));
-            if (selected.rows===previewRows) {previewRows=null;previewChanged=true;}
-            replaceActive(selected.rows,null);
-            begin(decks[0]||built[0],'已删除题库。');
-          } catch(e){alert(e.message);}
-        },()=>list());
-      $('libFile').onchange=importFile;
+      if ($('libRemove')) $('libRemove').onclick=()=>confirmRemove(selected,()=>list(),(next,message)=>{
+        if (selected.rows===previewRows) {previewRows=null;previewChanged=true;}
+        begin(find(activeBank?.()) || next || built[0],message);
+      },dirty);
+      $('libFile').onchange=e=>{
+        const file=e.target.files[0];
+        e.target.value='';
+        if (file) leave(()=>importFile(file));
+      };
       $('libSearch').oninput=e=>{query=e.target.value;page=0;checked.clear();render();};
       $('libPrev').onclick=()=>{page--;render();};
       $('libNext').onclick=()=>{page++;render();};
@@ -317,7 +400,7 @@ export function createBankDesk({show, banks, replaceActive}) {
     function changed(message) {
       dirty=true;
       checked.clear();
-      list(message+'　点击「使用题库」应用，或选择保存。');
+      list(message+'　点「'+useLabel()+'」开始使用。');
     }
     function remove(ids) {
       if (!ids.length) return;
@@ -418,36 +501,43 @@ export function createBankDesk({show, banks, replaceActive}) {
       };
       $('libField0').focus({preventScroll:true});
     }
-    function importFile(e) {
-      const input=e.target, file=input.files[0];
-      input.value='';
-      if (!file) return;
-      const start=async ()=>{
-        list('正在读取文件…');
-        const token=$('libFile');
-        try {
-          if (/\.(html?|json)$/i.test(file.name)) {
-            const {items:imported,hasClasses}=await readCourse(file);
-            if (!token.isConnected) return;
-            const next=decks.slice();
-            const items=imported.map(d=>{
-              const entry={...d,name:unique(d.name,next),saved:!!(portable && writable)};
-              next.push(entry);return entry;
-            });
-            commit(next);
-            batch=items.length>1&&!portable&&writable?new Set(items):null;
-            begin(items[0],'已追加 '+items.length+' 份课件题库。'+(hasClasses?'如需附带班级，在「班级管理」中导入同一文件。':''));
-          } else {
-            const {rows,warnings}=normalizeRows(await worksheet(file));
-            if (!token.isConnected) return;
-            if (!rows.length) throw Error(warnings[0] || '未找到可用题目。');
-            const item={name:unique(baseName(file.name)),rows};
-            begin(item,'可用 '+rows.length+' 题 · 跳过 '+warnings.length+' 行，使用或保存后可切换题库。',warnings);
-            dirty=true;
-          }
-        } catch(e) {if(token.isConnected)alert(e.message);}
+    async function importFile(file) {
+      // Replacing this screen cancels the previous read, even when its result arrives last.
+      const cancel=()=>list();
+      screen('导入题库',`
+        <div id="libInfo" role="status">正在读取「${esc(file.name)}」…</div>
+        <div class="libTop">${filePicker('重新选择文件')}</div>
+        <div class="libNote">返回后继续查看「${esc(selected.builtin ? selected.name : draftName)}」。</div>`,
+        [['返回题库',cancel]],cancel,true);
+      const token=$('libFile');
+      token.onchange=()=>{
+        if (token.files[0]) importFile(token.files[0]);
       };
-      leave(start);
+      try {
+        if (/\.(html?|json)$/i.test(file.name)) {
+          const {items:imported,hasClasses}=await readCourse(file);
+          if (!token.isConnected) return;
+          const next=decks.slice();
+          const items=imported.map(d=>{
+            const entry={...d,name:unique(d.name,next),saved:!!(portable && writable)};
+            next.push(entry);return entry;
+          });
+          commit(next);
+          batch=items.length>1&&!portable&&writable?new Set(items):null;
+          begin(items[0],'已追加 '+items.length+' 份课件题库。'+(hasClasses?'如需附带班级，在「班级管理」中导入同一文件。':''));
+        } else {
+          const sheet=await questionSheet(file);
+          if (!token.isConnected) return;
+          const {rows,warnings}=normalizeRows(sheet);
+          if (!rows.length) throw Error(warnings[0] || '未找到可用题目。');
+          const item={name:unique(baseName(file.name)),rows};
+          begin(item,'可用 '+rows.length+' 题 · 跳过 '+warnings.length+' 行，使用或保存后可切换题库。',warnings,true);
+        }
+      } catch(e) {
+        if (!token.isConnected) return;
+        $('libInfo').textContent=`「${file.name}」导入失败`;
+        alert(e.message);
+      }
     }
     function exportDialog() {
       if (!working.length) return alert('请先选择有题目的题库。');
@@ -496,11 +586,14 @@ export function createBankDesk({show, banks, replaceActive}) {
     }
     begin(selected);
   }
-  return {open, accept, first, baseName, find, byName: name => decks.find(d => d.saved && d.name === name), classes, courseData,
+  return {open, accept, first, baseName, find, bindUse, usageNote, filterMine, filterControl, deleteButton, confirmRemove,
+    get items(){return decks.slice();},
+    get onlyMine(){return onlyMine;},
+    byName: name => decks.find(d => d.saved && d.name === name), classes, courseData,
     get error(){return error;},
     get count(){return decks.length;},
     get portable(){return !!portable;},
     get standalone(){return !!attached;},
-    clear(){classes.clear();decks=decks.filter(d=>d.saved);},
+    clear(){classes.clear();decks=decks.filter(d=>d.saved);if(!decks.length)onlyMine=false;},
   };
 }

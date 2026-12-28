@@ -1,5 +1,6 @@
-import { advancePatrol, launchStrike } from './patrol.js';
-import { makeQuestion, canonical, selectedValue } from './questions.js';
+import { advancePatrol, launchStrike, cruiseReading } from './patrol.js';
+import { laneState, advanceLane, takeLane, aimLane, restoreAim, beginReading, endReading, approachQuestion } from './lanes.js';
+import { makeQuestion, canonical, selectedValue, kindOf, canFly, promptKey } from './questions.js';
 import { timingFor } from './timing.js';
 // Shared-screen sorties. Both pilots lock answers before either side sees the result.
 import { seedRandom, scoreAnswer, skipReasons } from './lesson.js';
@@ -23,6 +24,40 @@ export function shuffle(a, random = Math.random) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
+}
+export function canSplitDuel(bank) {
+  const first = bank.length && promptKey(bank[0]);
+  return bank.some(q => promptKey(q) !== first);
+}
+function duelRounds(bank, original, random) {
+  const groups = new Map(), seen = new Set();
+  const type = q => kindOf(q.row) + (original ? q.row.slice(1,5).filter(Boolean).length : '');
+  for (const q of shuffle(bank, random)) {
+    const key = promptKey(q);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const group = type(q);
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push(q);
+  }
+  // Prefer pairs of the same type and option count. Draw every prompt once
+  // across the two seats before reusing any, then give both seats a full turn.
+  const pairs = [], singles = [];
+  for (const items of groups.values()) {
+    if (items.length % 2) singles.push(items.pop());
+    while (items.length) pairs.push([items.pop(), items.pop()]);
+  }
+  while (singles.length > 1) pairs.push([singles.pop(), singles.pop()]);
+  const first = shuffle(pairs,random), second = first.map(([a,b])=>[b,a]);
+  if (!singles.length) return first.concat(second);
+  // With an odd deck, rotate a single trio instead of breaking every pair
+  // on the return leg. Each pilot still sees each prompt exactly once.
+  const extra = singles[0];
+  let index = first.findIndex(([a])=>type(a)===type(extra));
+  if (index<0) index=Math.max(0,first.findIndex(([a,b])=>type(a)!==type(b)));
+  const [a,b]=first[index];
+  second[index]=[b,extra];
+  return first.concat([[extra,a]],second);
 }
 export function teamNames(text) {
   return Array.from(
@@ -71,6 +106,9 @@ export class Squad {
     groups = null,
     lesson = null,
     original = false,
+    different = false,
+    answerMode = 'choice',
+    readPause,
     zone = 0,
     pilot = 0,
     partner = (pilot + 1) % 3,
@@ -83,6 +121,8 @@ export class Squad {
     this.mode = mode;
     this.auto = auto === true;
     this.sceneTime = 0;
+    this.motionScale=1;
+    this.recovery=this.readFocus=0;
     this.attack = null;
     this.rescue = null;
     this.signal = signal;
@@ -91,9 +131,13 @@ export class Squad {
     this.log = [];
     this.bank = bank;
     this.deck = [];
+    this.different = mode === 'duel' && different === true && canSplitDuel(bank);
+    this.partnerQuestion = null;
     this.delay = delay;
     this.pair = mode === 'duel' || mode === 'coop';
     this.team = !this.pair;
+    this.answerMode = this.pair && answerMode === 'fly' ? 'fly' : 'choice';
+    this.readPause = this.pair ? readPause !== false : !this.auto;
     this.lesson = this.team ? lesson : null;
     this.timing = this.lesson ? timingFor('lesson', lesson.timing) : timingFor(this.pair ? 'pair' : 'team', timing);
     this.random = this.lesson ? seedRandom(lesson.seed) : Math.random;
@@ -294,10 +338,39 @@ export class Squad {
     if (this.mode === 'duel' ? !other.hp : !this.boss.hp) this.conclude();
     return true;
   }
-  question() {
-    if (!this.deck.length) this.deck = shuffle(this.bank, this.random);
-    if (this.deck.length > 1 && this.deck.at(-1) === this.last) this.deck.unshift(this.deck.pop());
-    this.last = this.deck.pop();
+  questionFor(side) {
+    return side === 1 && this.different ? this.partnerQuestion : this.q;
+  }
+  get canChangeQuestion() {
+    return !this.lesson && !this.finished && this.state==='question' && this.left>0 &&
+      this.people.every(p=>p.answer===null && !(p.lane?.locked>=0)) && canSplitDuel(this.bank);
+  }
+  changeQuestion() {
+    if (!this.canChangeQuestion) return false;
+    this.question(true);
+    return true;
+  }
+  question(replacing=false) {
+    if (this.different) {
+      if (!this.deck.length) {
+        const rounds = duelRounds(this.bank, this.original, this.random);
+        // At a reshuffle, avoid a repeat on either seat, even with two cards.
+        const left = this.last && promptKey(this.last), right = this.partnerQuestion && promptKey(this.partnerQuestion.q);
+        const at = rounds.findIndex(([a,b])=>promptKey(a)!==left && promptKey(b)!==right);
+        this.deck = rounds.slice(at).concat(rounds.slice(0,at)).reverse();
+      }
+      const [red,blue] = this.deck.pop();
+      this.last = red;
+      this.partnerQuestion = choices(blue, this.original, this.random);
+    } else {
+      if (replacing) {
+        const old=promptKey(this.last);
+        this.deck=this.deck.filter(q=>promptKey(q)!==old);
+        if (!this.deck.length) this.deck=shuffle(this.bank.filter(q=>promptKey(q)!==old),this.random);
+      } else if (!this.deck.length) this.deck = shuffle(this.bank, this.random);
+      if (this.deck.length > 1 && this.deck.at(-1) === this.last) this.deck.unshift(this.deck.pop());
+      this.last = this.deck.pop();
+    }
     this.attack = null;
     this.rescue = null;
     this.answerSync = false;
@@ -312,9 +385,18 @@ export class Squad {
     this.limit = this.left = this.delay + this.extraTime;
     this.spent = 0;
     this.state = 'question';
-    this.turn++;
+    if(this.pair)beginReading(this);
+    if (!replacing) this.turn++;
     this.hazards = [];
-    for (const p of this.people) p.answer = null;
+    for (const [i,p] of this.people.entries()) {
+      p.answer = null;
+      if (!this.pair) continue;
+      const card = this.questionFor(i);
+      p.goal = p.x;
+      p.tilt = p.dive = p.roll = 0;
+      p.lane = this.answerMode === 'fly' && p.hp > 0 && canFly(card.q.row)
+        ? laneState(card, this.limit, i) : null;
+    }
     this.signal('ask');
   }
   record(status, points = 0, reason = '') {
@@ -380,13 +462,22 @@ export class Squad {
     else this.signal('reveal', [false]);
     return true;
   }
+  aimGate(i, x) {
+    const p = this.people[i];
+    if (this.state === 'question' && p?.lane) aimLane(p, x);
+  }
+  cancelGate(i, previous) {
+    const p = this.people[i];
+    if (this.state === 'question' && p?.lane) restoreAim(p, previous);
+  }
   choose(i, value) {
     if (this.state !== 'question' || this.discussing || this.awaiting ||
       !Number.isInteger(i) || (!this.pair && i !== 0)) return false;
     const p = this.people[i];
-    if (!p || p.answer !== null) return false;
-    const answer = canonical(this.q,value);
+    if (!p || p.answer !== null || (this.pair && !this.left)) return false;
+    const answer = canonical(this.questionFor(i),value);
     if (answer===null) return false;
+    if (p.lane) return takeLane(p,answer);
     p.answer=answer;
     if (this.lesson && this.lecture) { this.awaiting = true; return true; }
     if (this.people.every((p) => p.answer !== null)) this.resolve();
@@ -395,6 +486,10 @@ export class Squad {
   resolve() {
     if (this.state !== 'question' || this.discussing) return;
     this.state = 'reveal';
+    if (this.pair) {
+      endReading(this);
+      for (const p of this.people) p.lane = null;
+    }
     this.wait = this.timing.reveal;
     this.awaiting = false;
     if (this.practice) {
@@ -405,7 +500,7 @@ export class Squad {
     }
     this.answered += this.people.length;
     const live = this.people;
-    const ok = live.map((p) => p.answer === this.q.right);
+    const ok = live.map((p,i) => p.answer === this.questionFor(i).right);
     for (const [i, p] of live.entries()) {
       const before = p.score;
       p.attempts++;
@@ -430,9 +525,9 @@ export class Squad {
       } else {
         p.streak = 0;
         this.errors.push({
-          row: this.q.q.row,
+          row: this.questionFor(i).q.row,
           who: this.groups ? this.activeName : p.name,
-          choice: selectedValue(this.q,p.answer) ?? '未作答',
+          choice: selectedValue(this.questionFor(i),p.answer) ?? '未作答',
         });
       }
       this.record(ok[i] ? 'right' : p.answer === null ? 'timeout' : 'wrong', p.score - before);
@@ -498,9 +593,10 @@ export class Squad {
     if(this.team)this.attack=null;
     this.wait = this.timing.gap;
     this.practice = this.awaiting = this.discussing = false;
-    if (!this.auto && this.pair && this.mode === 'duel' && this.members[0].answer !== this.members[1].answer) {
-      const attacker = this.members.find((p) => p.answer === this.q.right);
-      if (attacker) {
+    if (!this.auto && this.mode === 'duel') {
+      const winners = this.members.filter((p,i) => p.answer === this.questionFor(i).right);
+      if (winners.length === 1) {
+        const attacker = winners[0];
         this.rivalShot = { x: attacker.x, z: 0.02, side: attacker.side, life: 0.52 };
         this.note(attacker.name + ' · 追击命中  −19');
       }
@@ -529,12 +625,27 @@ export class Squad {
     if (this.state !== 'run' && this.pulseFlash > 0) this.pulseFlash = Math.max(0, this.pulseFlash - dt);
     if (this.state === 'question') {
       if (this.awaiting) return;
-      const step = (this.lesson || this.auto) && this.left - dt < 1e-9 ? this.left : Math.min(dt, this.left);
-      if(this.auto)advancePatrol(this,step);
+      const committed = this.pair && this.people.every(p=>p.answer!==null || p.lane?.locked>=0);
+      const step = committed ? 0 : this.left - dt < 1e-9 ? this.left : Math.min(dt, this.left);
+      if (!this.readPause) {
+        if (this.auto) advancePatrol(this,this.pair ? dt : step);
+        else cruiseReading(this,dt);
+      }
+      // Both crossings share the question clock. Finishing one cannot reveal
+      // the solution, consume the other pilot's time or move their plane.
+      if (this.pair) for (const p of this.people) {
+        if (p.lane) advanceLane(p,p.lane.locked>=0 ? dt : step,answer=>{
+          p.answer = answer;
+          p.lane = null;
+        });
+      }
       this.spent += step;
       if (!this.practice) this.lessonTime += step;
       this.left = Math.max(0, this.left - step);
-      if (!this.left) {
+      // A locked gate can finish after the deadline. Unanswered seats cannot
+      // borrow that time, and the solution stays hidden until the crossing ends.
+      const crossing = this.pair && this.people.some(p=>p.lane?.locked>=0);
+      if ((!this.left && !crossing) || (this.pair && this.people.every(p=>p.answer!==null))) {
         if (this.lesson && this.lecture) this.awaiting = true;
         else this.resolve();
       }
@@ -542,6 +653,7 @@ export class Squad {
     }
     if (this.state === 'reveal') {
       if (this.lecture) return;
+      if(this.pair)approachQuestion(this,dt, this.turn<this.total ? this.wait+this.timing.gap : Infinity);
       if(this.auto)advancePatrol(this,dt);
       this.wait -= dt;
       if (this.wait <= 0) this.next();
@@ -554,13 +666,15 @@ export class Squad {
     this.t += dt;
     this.lessonTime += dt;
     this.wait -= dt;
+    if(this.pair)approachQuestion(this,dt,this.wait);
     if(this.auto){
       advancePatrol(this,dt);
       if(this.wait<=0 && !this.timing.manual)this.question();
       return;
     }
-    this.time = this.t;
-    this.road += dt * 0.38;
+    const forward=dt*this.motionScale;
+    this.time += forward;
+    this.road += forward * 0.38;
     this.pulseFlash = Math.max(0, this.pulseFlash - dt);
     const ps = this.people;
     if (this.rivalShot) {
@@ -579,7 +693,7 @@ export class Squad {
     }
     if (this.boss) {
       const b = this.boss;
-      b.x = Math.sin(this.t * 1.41) * 0.21;
+      b.x = Math.sin(this.time * 1.41) * 0.21;
       b.flash = Math.max(0, b.flash - dt);
     }
     if (this.pair && this.t >= this.warn && this.wait > 1.65) {
@@ -610,8 +724,8 @@ export class Squad {
       if (this.team) p.goal = Math.sin(this.t * 1.37) * 0.27;
       let vx = (p.goal - p.x) * 12;
       p.x += vx * dt;
-      p.tilt += (cap(vx * 0.45, -1, 1) - p.tilt) * dt * 9;
-      if ((p.fire -= dt) <= 0) {
+      p.tilt += (cap(vx * 0.45, -1, 1)*(1-this.readFocus) - p.tilt) * dt * 9;
+      if ((p.fire -= forward) <= 0) {
         p.fire = p.boost ? 0.135 : 0.248;
         let target = this.foes.find((e) => e.hp > 0 && e.z > 0.08 && Math.abs(e.x - p.x) < 0.34);
         if (!target && this.boss?.hp > 0) target = this.boss;
@@ -639,7 +753,7 @@ export class Squad {
         continue;
       }
       const e = s.tag;
-      const d = dt * 2.7;
+      const d = forward * 2.7;
       s.z += d;
       s.x += s.dx * d;
       if (!e || e.hp <= 0 || s.z < e.z - 0.035) continue;
@@ -660,7 +774,7 @@ export class Squad {
     compact(this.shots, liveShot);
     for (const e of this.foes) {
       e.flash = Math.max(0, e.flash - dt);
-      e.z -= dt * 0.285;
+      e.z -= forward * 0.285;
     }
     compact(this.foes, liveFoe);
     for (const h of this.hazards) {

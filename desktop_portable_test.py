@@ -62,7 +62,7 @@ module.exports=async win=>{
 };
 """
 for target in sys.argv[1:] or ['windows','win7']:
-    z=Path('release')/('星穹战机-3.0.0-'+('Windows-x64' if target=='windows' else 'Win7兼容版（32位）')+'.zip')
+    z=Path('release')/('星穹战机-'+json.loads(Path('package.json').read_text('utf8'))['version']+'-'+('Windows-x64' if target=='windows' else 'Win7兼容版（32位）')+'.zip')
     assert z.is_file(), 'Create the package first: '+str(z)
     with tempfile.TemporaryDirectory(prefix='starflight-') as tmp:
         dest=Path(tmp)

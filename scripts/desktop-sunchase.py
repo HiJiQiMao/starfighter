@@ -123,6 +123,45 @@ def make_html(output):
     output.write_bytes(GAME.read_bytes())
     print('Wrote', output, output.stat().st_size, sha(output), flush=True)
 
+def make_offline(output):
+    """Bundle only the playable game, its quick start and the two public samples."""
+    game = GAME.read_bytes()
+    if f'<meta name="nova-version" content="{VERSION}">'.encode() not in game:
+        raise SystemExit('游戏版本与成品包版本不一致，请先重新构建')
+    filename = f'{NAME}-离线版.html'
+    guide = f'''星穹战机 {VERSION}
+
+解压整个文件夹，双击「{filename}」即可离线游玩。
+
+在首页设置里分别选择单人和双人的答题方式。直接点选适合专心看题。
+选「战机穿门」后，点答案或门就会自动飞过，也可以拖动后松手。
+读题时默认暂停飞行，倒计时照常。关闭暂停后战机会慢速巡航。
+双人对战默认红蓝不同题。只有一道题时，双方共用这道题。
+作答前按暂停可以换题。
+
+在「导入示例」里各有一份题库和班级名单。复制示例后可按原表头填写。
+导入题库后核对题数和预览，点「保存并使用」。勾选「只显示我的题库」可隐藏内置题库。
+双人或全班开局时点「导入班级」。为学生填好独立学号并保存班级后，就能选择学生。
+
+保存的题库和班级与浏览器及游戏路径有关。请在同一浏览器打开同一文件。
+换电脑或移动文件前，请先导出自己的题库和班级。临时使用可选「仅本页使用」。
+'''
+    contents = {
+        filename: game,
+        '快速上手.txt': guide.replace('\n', '\r\n').encode('utf-8-sig'),
+        '导入示例/题库示例.csv': (ROOT / '课堂示例/题库示例.csv').read_bytes(),
+        '导入示例/班级示例.csv': (ROOT / '课堂示例/分组示例.csv').read_bytes(),
+    }
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with ZipFile(output, 'x', ZIP_DEFLATED, compresslevel=9) as archive:
+        for name, data in contents.items():
+            archive.writestr(f'{NAME}/{name}', data)
+    with ZipFile(output) as archive:
+        assert len(archive.namelist()) == len(contents)
+        for name, data in contents.items():
+            assert archive.read(f'{NAME}/{name}') == data
+    print('Wrote', output, output.stat().st_size, sha(output), flush=True)
+
 def make_source(output):
     # The product must remain rebuildable from an unpacked source archive or
     # before the first commit of an upgrade. Avoid collecting arbitrary untracked
@@ -155,11 +194,17 @@ def make_source(output):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('target', choices=('windows', 'win7', 'html', 'source'))
+    parser.add_argument('target', choices=('windows', 'win7', 'html', 'offline', 'source'))
     parser.add_argument('--runtime', type=Path)
     parser.add_argument('--out', type=Path)
     args = parser.parse_args()
-    defaults = {'windows': ROOT / 'release' / f'{NAME}-Windows-x64.zip', 'win7': ROOT / 'release' / f'{NAME}-Win7兼容版（32位）.zip', 'html': ROOT / 'release' / f'{NAME}-离线版.html', 'source': ROOT / 'release' / f'{NAME}-源码版.zip'}
+    defaults = {
+        'windows': ROOT / 'release' / f'{NAME}-Windows-x64.zip',
+        'win7': ROOT / 'release' / f'{NAME}-Win7兼容版（32位）.zip',
+        'html': ROOT / 'release' / f'{NAME}-离线版.html',
+        'offline': ROOT / 'release' / f'{NAME}-离线成品.zip',
+        'source': ROOT / 'release' / f'{NAME}-源码版.zip',
+    }
     output = (args.out or defaults[args.target]).resolve()
     if json.loads((ROOT / 'desktop/package.json').read_text('utf8'))['version'] != VERSION:
         raise SystemExit('桌面版与主工程版本不一致')
@@ -171,6 +216,8 @@ def main():
         make_windows('win7', args.runtime.resolve() if args.runtime else None, output)
     elif args.target == 'html':
         make_html(output)
+    elif args.target == 'offline':
+        make_offline(output)
     else:
         make_source(output)
 
