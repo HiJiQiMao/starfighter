@@ -1,9 +1,8 @@
-/* Four direct routes and one compact row for the classic sortie. Keep the aircraft
-   unobstructed and use height as well as width to size projecting touch displays. */
+/* Flight modes and the current bank and class share the same left edge. */
 #app #home #deck {
   --w:min(32.7vw,57vh);--gap:min(.57vw,.86vh);--nose:min(.88vw,1.55vh);
   position:absolute;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
-  grid-template-rows:1.21fr 1fr 1fr .92fr;gap:var(--gap);width:var(--w);height:32.9%;
+  grid-template-rows:1.2fr 1fr .85fr;gap:var(--gap);width:var(--w);height:26%;
   top:42.7%;left:5.9%;font:700 min(1.94vw,3.28vh)/1.3 var(--hud);color:#fff;
   filter:drop-shadow(0 .12em .32em #020f234f);pointer-events:none;
 }
@@ -14,7 +13,9 @@
   clip-path:var(--cone);color:#fff;background:linear-gradient(104deg,#09254ef5,#0b2e53e6 53%,#09203aca);
   box-shadow:inset 0 1px #c4eaff6b,inset 0 -1px #8dbed942;overflow:hidden;
 }
-#app #home #deck button:nth-child(-n+3){grid-column:1/-1}
+#app #home #deck #quickDuel{grid-column:1/-1}
+#app #home #deck :is(#launchBtn,#quickTeam){width:auto;height:auto;justify-content:center;font-size:.93em;letter-spacing:.04em;font-style:normal;padding:0;gap:.5em}
+#app #home #deck #launchBtn::after{display:none}
 #app #home #deck button::before {content:'';position:absolute;left:0;top:0;height:100%;width:calc(.5 * var(--nose) + .18em);transform:skewX(-11deg);background:#83d8ff}
 #app #home #deck button svg {width:1.22em;height:1.1em;color:#b3e5ff;flex:none}
 #app #home #deck button small {margin-left:auto;color:#d8edff;font-size:.66em;font-weight:600;letter-spacing:.05em}
@@ -25,58 +26,76 @@
 #app #home #deck #quickDuel svg:last-child {width:.89em;height:.89em;margin-left:auto;transform:skew(-10deg)}
 #app #home #deck #quickDuel::before {background:#fff5c9}
 #app #home #deck #quickDuel::after {content:'';position:absolute;top:0;left:-40%;height:100%;width:34%;background:linear-gradient(110deg,transparent,#fff7,transparent);animation:sweep 5.7s ease-in-out infinite}
-#app #home #deck :is(#fleetBtn,#moreBtn){justify-content:center;font-size:.81em;gap:.55em;padding:0;background:linear-gradient(105deg,#132a47e8,#183d5ac7);font-weight:650}
-#app #home #deck :is(#moreBtn,#fleetBtn)::before,#app #home #deck #moreBtn::after {display:none}
+#app #home #deck :is(#quickVoyage,#moreBtn){justify-content:center;font-size:.81em;gap:.55em;padding:0;background:linear-gradient(105deg,#132a47e8,#183d5ac7);font-weight:650}
+#app #home #deck :is(#moreBtn,#quickVoyage)::before,#app #home #deck #moreBtn::after {display:none}
 #app #home #deck button:hover {filter:brightness(1.26);transform:translateX(.24em)}
 #app #home #deck button:active {filter:brightness(.94);transform:scale(.978)}
 #app #home #deck button:focus-visible {box-shadow:inset 0 0 0 .15em #fff;filter:brightness(1.22)}
-#app #home #actionRow {left:6.05%;width:min(32.6vw,57vh);height:6.3%;bottom:14.25%;font-size:min(1.27vw,2.12vh);justify-content:space-between;gap:.52em}
-#app #home #classic {display:flex;align-items:center;background:#0718309c;border-radius:.42em;border:1px solid #a2d3ff52;padding:.18em;gap:.12em}
-#app #home #actionRow button {font:600 1em/1.4 var(--hud);border-radius:.3em;letter-spacing:.03em;white-space:nowrap;min-width:0;width:auto;height:2.29em;color:#d9e6f9;padding:0 .66em;display:flex;gap:.22em;align-items:center;justify-content:center}
-#app #home #classic button[aria-pressed=true] {color:#fff;background:#33516f;box-shadow:inset 0 0 0 1px #bdd9ff46}
-#app #home #classic #launchBtn {clip-path:none;box-shadow:none;background:transparent;color:#ffd482;padding:0 .55em 0 .72em;font-weight:750}
-#app #home #classic #launchBtn:before {display:none}
-#app #home #actionRow #bankBtn {padding:0;gap:.47em;flex:1 1 auto}
-#app #home #actionRow #bankBtn svg {width:1.1em}
-#app #home #actionRow #bankBtn b {font-size:1em;font-weight:600;overflow:hidden;text-overflow:ellipsis;min-width:0}
-#app #home #bestRow {bottom:6.93%;font-size:min(1.16vw,1.91vh);gap:.45em;color:#abbfd6;white-space:nowrap}
-#app #home #difficulty {height:2.48em}
+#app #home #actionRow {
+  position:absolute;left:6.05%;width:min(35vw,56vh);height:9%;bottom:18.8%;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:min(.7vw,1.26vh);
+  font-size:min(1.48vw,2.48vh);
+}
+#app #home #actionRow button {
+  display:flex;justify-content:start;align-items:center;width:100%;height:100%;min-width:0;
+  padding:0 .85em;gap:.67em;font:650 1em/1.32 var(--hud);letter-spacing:.04em;color:#eff6ff;
+  border:1px solid #afd9fe47;border-radius:.59em;background:#0a1d36ab;white-space:nowrap;
+}
+#app #home #actionRow button:hover {border-color:#ffda86;background:#193651e8}
+#app #home #actionRow button svg {flex:none;width:1.26em;height:1.26em;color:#ffdb8e}
+#app #home #actionRow .bankDisplay {display:grid;justify-items:start;gap:.1em;min-width:0;overflow:hidden}
+#app #home #actionRow .bankDisplay b {font:inherit;color:white}
+#app #home #actionRow .bankDisplay small {font-size:.76em;font-weight:500;letter-spacing:0;color:#bcd4e9;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app #home #actionRow :is(#activeBank,#activeClass[data-chosen]) {color:#90eadc}
+#app #home #bestRow {bottom:11.5%;font-size:clamp(12px,min(1.22vw,2vh),20px);gap:.65em;color:#cbddee;white-space:nowrap}
+#app #home #bestRow button {font:inherit;font-weight:600;height:2.6em;color:inherit}
+#app #home #extras {z-index:12;gap:1.8em}
+#app #home #extras summary {display:flex;align-items:center;height:2.65em;cursor:pointer;pointer-events:auto;font-weight:600;list-style:none}
+#app #home #extras summary::-webkit-details-marker{display:none}
+#app #home #extras summary:hover,#app #home #extraMenu[open] summary{color:#ffdb8e}
+#app #home #extras #extraMenu {position:static;padding:0;margin:0;border:0;background:none}
+#app #home #extras #extraMenu:not([open]) #toolList {display:none}
+#app #home #extras #toolList {
+  position:absolute;top:calc(100% + .45em);bottom:auto;right:50%;left:auto;transform:translateX(50%);pointer-events:auto;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.36em;
+  padding:.72em;width:min(94vw,21em);max-height:80vh;overflow-y:auto;touch-action:pan-y;
+  border:1px solid #a9d9ff59;border-radius:.85em;background:#0d243dfc;box-shadow:0 1em 3em #0006;
+}
+#app #home #extras #toolList button {background:#214160;border-radius:.46em;font-size:.94em;margin:0;padding:.36em;justify-content:center;min-height:40px;clip-path:none}
+#app #home #extras #toolList button[aria-pressed=true]{background:#376d82;color:#bafff2}
+#app #home #toolList #classic {display:contents}
+#app #home #toolList #tip {display:none}
+#app #home #toolList #personalBest {display:flex;gap:.4em;align-items:center;justify-content:center;color:#d6e7f6;font-size:.88em}
+#app #home #extras #toolList #balance::before {content:"星币"}
+#app #home #extras #toolList #balance {display:flex;position:relative;inset:auto;transform:none;width:auto;color:#ffdb8e}
+#app[data-view=home] #tools #musicBtn .musicLabel {display:none}
 @media(min-aspect-ratio:6/5){
   #app #home #wordmark {top:17.2%;font-size:min(7.93vw,12.68vh);width:min(30vw,48.8vh)}
   #app #home #deck {width:min(35vw,57vh)}
-  #app #home #actionRow {width:min(35vw,57vh)}
 }
 @media(min-aspect-ratio:6/5) and (max-height:580px){
   #app #home #wordmark{top:15%;font-size:12.2vh;width:47.7vh}
-  #app #home #deck {top:39.4%;height:35.9%;width:min(38.4vw,64vh);font-size:min(2.34vw,3.92vh)}
-  #app #home #actionRow{width:min(38.4vw,64vh);height:8%;bottom:13.1%;font-size:min(1.5vw,2.67vh)}
-  #app #home #bestRow{font-size:min(1.45vw,2.4vh);bottom:4.7%}
+  #app #home #deck{top:40%;height:30%}
+  #app #home #actionRow{bottom:16.5%;height:11%;font-size:2.95vh}
+  #app #home #bestRow{bottom:5.3%;font-size:clamp(10px,2.6vh,13px)}
 }
 @media(max-aspect-ratio:6/5){
   #app #home #wordmark{font-size:min(13.1vw,6.8vh);width:min(53vw,30vh);top:11.8%}
-  #app #home #deck {--nose:min(1.62vw,1.14vh);--gap:min(1vw,.76vh);left:4.5%;width:91%;top:61.68%;height:14.22%;grid-template-rows:1fr 1fr;grid-template-columns:repeat(2,minmax(0,1fr));font-size:clamp(12px,min(4.11vw,2.95vh),27px)}
-  #app #home #deck button:nth-child(-n+3),#app #home #deck #quickDuel,#app #home #deck #fleetBtn {display:grid;grid-column:auto;grid-template-columns:auto auto;align-content:center;justify-content:center;justify-items:start;gap:0 .58em;font-size:1em;font-weight:750;letter-spacing:.045em;padding:0;line-height:1.3}
-  #app #home #deck button:nth-child(-n+3) svg:first-child,#app #home #deck #fleetBtn svg {grid-row:1/3;width:1.45em;height:1.45em}
-  #app #home #deck button:nth-child(-n+3) small,#app #home #deck #quickDuel small{font-size:.7em;line-height:1.28;margin:0;letter-spacing:0}
-  #app #home #deck #quickDuel svg:last-child {display:none}
-  #app #home #deck #fleetBtn {background:linear-gradient(104deg,#09254ef5,#0b2e53e6 53%,#09203aca)}
-  #app #home #deck #fleetBtn:before {display:block}
-  #app #home #deck #fleetBtn:after {content:'改装 · 排行';font-size:.7em;letter-spacing:0;color:#d8edff}
-  #app #home #deck #moreBtn {position:absolute;right:0;top:106%;height:38%;width:28%;font-size:.75em;background:none;clip-path:none;box-shadow:none;gap:.32em}
-  #app #home #actionRow {width:64%;height:5.42%;bottom:17.84%;left:4.82%;font-size:clamp(10px,min(2.98vw,1.94vh),18px);gap:.29em}
-  #app #home #actionRow button {padding:0 .5em;letter-spacing:0;height:clamp(23px,4.4vh,50px)}
-  #app #home #actionRow #bankBtn {gap:.14em}
-  #app #home #actionRow #bankBtn svg,#app #home #actionRow #launchBtn svg{display:none}
-  #app #home #bestRow {bottom:10.1%;font-size:clamp(10px,min(3vw,1.99vh),18px);justify-content:center}
+  #app #home #deck {--nose:min(1.62vw,1.14vh);--gap:min(1vw,.68vh);left:4.5%;width:91%;top:59%;height:18%;font-size:clamp(13px,min(4.65vw,2.95vh),27px)}
+  #app #home #deck #quickDuel{font-size:1.05em}
+  #app #home #actionRow {width:90%;height:6.75%;bottom:15%;left:5%;font-size:clamp(12px,min(3.81vw,2.07vh),20px);gap:.45em}
+  #app #home #actionRow button {padding:0 .68em;gap:.49em}
+  #app #home #bestRow {bottom:9%;font-size:clamp(11px,min(3.2vw,1.99vh),18px);justify-content:center}
+  #app #home #extras{height:42px;bottom:1%}
+  #app #home #extras #toolList{top:auto;bottom:100%}
 }
 @media(max-aspect-ratio:6/5) and (max-height:650px){
-  #app #home #tailNumber{bottom:48.7%}#app #home .pilotCue{bottom:44%}#app #home #pilots{bottom:43.5%}
-  #app #home #deck {top:58.9%;height:16.2%}
-  #app #home #bestRow {bottom:9.17%}
-  #app #home #extras {bottom:1.4%}
+  #app #home #tailNumber{bottom:51%}#app #home .pilotCue{bottom:46%}#app #home #pilots{bottom:46%}
+  #app #home #deck {top:55%;height:20%}
+  #app #home #actionRow {height:7.4%;bottom:16.4%}
+  #app #home #bestRow {bottom:9.4%}
 }
 @media(prefers-reduced-motion:reduce){#app #home #deck #quickDuel::after{animation:none}#app #home #deck button{transition:none}}
-@media(max-aspect-ratio:6/5){#app #home #extras{height:42px;bottom:1%}}
 @media(min-aspect-ratio:6/5) and (max-height:440px){#app #home #extras{height:42px;top:0}}
 /* The start action is in the modal footer, independent of the scrollable setup. */
 #app #panel.readyRoom{width:min(94vw,51em);font-size:clamp(15px,2.15vmin,23px);border:1px solid #c0e4ff47;border-top:3px solid #ffc96c;border-radius:1em;background:linear-gradient(131deg,#12324f,#08192e 60%)}
@@ -114,10 +133,38 @@
 #app #panel .defendRow small {font-size:.84em;color:#c0daed}
 #app #panel .defendRow button {flex:0 1 auto;align-self:stretch}
 #app #panel :is(.extraSorties,.readyTabs,.defendRow,.readyBank,.readyTeams) button:hover,#app #panel.readyRoom #chooseShips button:hover {filter:brightness(1.19);box-shadow:inset 0 0 0 1px #fff8}
+#app #panel .matchSources {
+  display:grid;grid-template-columns:1fr 1fr;gap:.78em;margin:.65em auto;
+}
+#app #panel .matchSources .readyBank {display:flex;min-width:0;flex-wrap:nowrap}
+#app #panel .matchSources .readyBank button {margin:0;padding:.5em .78em}
+#app #panel .matchSources .readyBank button:first-child {
+  display:flex;flex:1;gap:.8em;align-items:center;min-width:0;text-align:left;background:#071c32;
+}
+#app #panel .matchSources .readyBank button:first-child::after {content:'›';color:#88e5f6;font-size:1.24em}
+#app #panel .matchSources .readyBank small {font:inherit;color:#a8cae6;white-space:nowrap;flex-shrink:0}
+#app #panel .matchSources .readyBank span {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff}
+#app #panel .matchSources #matchImport {white-space:nowrap}
+#app #panel .matchSources #hallClass {flex:1;min-width:0;max-width:100%;padding:.4em .72em;background:#071c32;color:#fff;border:1px solid #80ccf750;border-radius:.46em;font:600 .92em var(--hud)}
+#app #panel .matchSources #hallClass + #matchClass {flex:none;white-space:nowrap}
+#app #panel.readyRoom #setupError:empty {display:none}
+@media(min-width:731px){
+ #app #panel.readyRoom #chooseShips > div {padding:.58em .72em;gap:.12em .5em}
+ #app #panel.readyRoom #chooseShips :is(img.squadModel,span.miniShip) {grid-column:1;grid-row:1/3;height:clamp(54px,9vh,116px)}
+ #app #panel.readyRoom #chooseShips :is(b,span:not(.miniShip)) {grid-column:2;text-align:left}
+ #app #panel.readyRoom #chooseShips b {align-self:end}
+ #app #panel.readyRoom #chooseShips span:not(.miniShip) {align-self:start}
+}
+@media(max-width:730px){
+ #app #panel .matchSources {grid-template-columns:minmax(0,1fr);gap:.3em}
+ #app #panel .matchSources #matchImport {flex:0 0 auto}
+}
 @media(max-height:685px){
  #app #panel.medium.readyRoom:has(#rounds){padding:.63em 1em}
  #app #panel.readyRoom #kicker{display:none}
  #app #panel.readyRoom #matchInstructions{font-size:.86em;margin:.4em 0}
+ #app #panel.readyRoom #matchAdvanced summary{padding-block:.21em}
+ #app #panel.readyRoom .matchSources{margin:.34em 0}
  #app #panel.readyRoom #chooseShips :is(img.squadModel,span.miniShip){height:8vh}
  #app #panel.readyRoom #chooseShips>div{padding:.18em .46em .38em;gap:.08em .45em}
  #app #panel.readyRoom :is(.field,.rosterTools,.timerField){padding:.22em 0}

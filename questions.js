@@ -5,8 +5,14 @@ const tokenKinds = new Set(['multi','order']);
 export const requiresInput = row => keyboardKinds.has(kindOf(row)) || tokenKinds.has(kindOf(row));
 export const answerText = row => tokenKinds.has(kindOf(row)) ? schema.parts(row[1]).join(kindOf(row)==='order'?' → ':'、') : row[1];
 export const studentText = (row,raw) => raw==null ? null : tokenKinds.has(kindOf(row)) ? String(raw).split('|').join(kindOf(row)==='order'?' → ':'、') : String(raw);
+// Project the simple numeric expressions used by the mixed worksheet as plain
+// text. The editor, saved data and exported questions keep the source notation.
+export function promptText(value) {
+  return value.replace(/\\sqrt\{(\d+(?:\.\d+)?)\}/g,'√$1')
+    .replace(/\\frac\{(\d+)\}\{(\d+)\}/g,'$1⁄$2');
+}
 // Formatting differences do not make two prompts distinct for a redraw or a duel.
-export const promptKey = item => item.row[0].normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+export const promptKey = item => promptText(item.row[0]).normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
 export function canFly(row){
   return !row[7] && !requiresInput(row) && !/[\r\n]/.test(row[0]) && row[0].length<=38 && row.slice(1,5).every(v=>!v || (v.length<=12 && !/[\r\n]/.test(v)));
 }
@@ -46,8 +52,15 @@ export function canonical(question,value){
   if(question.kind==='spell')return schema.word(value);
   const list=question.list;
   const items=Array.isArray(value)?value.map(i=>Number.isInteger(i)?list[i]:null):typeof value==='string' && value.length<=293?value.split('|'):[];
-  if(!items.length || new Set(items).size!==items.length || items.some(s=>!list.includes(s)))return null;
+  if(!items.length || (Array.isArray(value) && new Set(value).size!==value.length))return null;
   if(question.kind==='order' && items.length!==list.length)return null;
+  // Equal numbers on different tiles are distinct choices. Consume each tile once.
+  const remaining=list.slice();
+  for(const item of items){
+    const index=remaining.indexOf(item);
+    if(index<0)return null;
+    remaining.splice(index,1);
+  }
   return (question.kind==='multi'?items.sort():items).join('|');
 }
 export function selectedValue(q,answer){

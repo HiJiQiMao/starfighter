@@ -1,17 +1,62 @@
 import schema from './desktop/question-schema.cjs';
 import { rawQuestionRows } from './questions.js';
 const val = (x) => String(x ?? '').trim();
+const headerText = cell => val(cell).normalize('NFKC').replace(/\s+/g,'').replace(/\((?:可选|选填|必填)\)$/,'');
+export function questionHeader(lines) {
+  for (const [header, row] of lines.slice(0,3).entries()) {
+    if (!Array.isArray(row)) continue;
+    const labels = row.map(headerText);
+    const prompt = labels.findIndex(s=>/^(题目|题干|问题)$/.test(s));
+    const answer = labels.findIndex(s=>/^(正确答案|答案|正解)$/.test(s));
+    if (prompt<0 || answer<0) continue;
+    const options = ['A','B','C','D'].map(key=>labels.findIndex(s=>s.toUpperCase().replace(/^选项/,'')===key));
+    if (options[0]<0 || options[1]<0) return {header};
+    return {header, prompt, answer, options,
+      explanation:labels.indexOf('解析'), type:labels.indexOf('题型'), image:labels.indexOf('配图')};
+  }
+  return null;
+}
+
+// Convert an A/B/C/D sheet into the same rows used by the built-in editor.
+// The answer may be the option letter or the exact text in that column.
+function optionRow(line, layout) {
+  const options=layout.options.map(index=>val(line[index]));
+  const answer=val(line[layout.answer]);
+  const keys=answer.normalize('NFKC').toUpperCase().split(/[|、,，\s]+/);
+  const selected=options.includes(answer) ? [answer] : keys.map(key=>{
+    const index=['A','B','C','D'].indexOf(key);
+    if (!options[index]) throw Error('答案与选项不匹配，请填写选项字母或完整答案');
+    return options[index];
+  });
+  const wrong=options.filter(value=>value && !selected.includes(value));
+  const kind=val(line[layout.type]) || (selected.length>1?'多选':'');
+  return [line[layout.prompt],selected.join('|'),wrong[0],wrong[1],wrong[2],line[layout.explanation],kind,line[layout.image]];
+}
+
+function templateCells(line, layout) {
+  const row=layout?.options ? optionRow(line,layout) : line;
+  const cells=Array.from({length:8},(_,i)=>val(row[i]));
+  const kind=schema.kindOf(cells);
+  if ((kind==='multi' || kind==='order') && !/[|｜]/.test(cells[1])) {
+    cells[1]=cells[1].split('、').map(val).join('|');
+  }
+  // Imported spelling exercises can carry extra letters for a letter bank.
+  // The full keyboard provides these letters without narrowing the choices.
+  if (kind==='spell' && cells[6].startsWith('单词拼写')) cells.fill('',2,5);
+  return cells;
+}
+
 export function normalizeRows(input) {
   const rows = [], seen = new Set(), warnings = [];
   if (!Array.isArray(input)) throw Error('题库应为表格行数组');
   if (input.length > 2500) throw Error('请把表格分成每份不超过 2,499 道题的文件。');
+  const layout=questionHeader(input);
   for (const [n,line] of input.entries()) {
     try {
       if (!Array.isArray(line)) throw Error('题目格式不正确');
-      const cells = Array.from({length:8},(_,i)=>val(line[i]));
-      if (!cells.some(Boolean)) continue;
-      const [q,a] = cells;
-      if (n < 3 && /^(题目|题干|问题)(?:[（(]必填[）)])?$/.test(q) && /^(正确答案|答案|正解)(?:[（(]必填[）)])?$/.test(a)) continue;
+      if ((layout && n<=layout.header) || !line.some(cell=>val(cell))) continue;
+      const cells = templateCells(line,layout);
+      const [q] = cells;
       if (/^SFIMG1:\d+$/.test(cells[7])) {
         const chunks=Number(cells[7].slice(7));
         if (chunks<1 || chunks>18 || line.length<8+chunks) throw Error('配图续列不完整');
@@ -65,8 +110,8 @@ export function spreadsheet() {
 }
 export async function worksheet(file) {
   if (!file || !file.size) throw Error('请选择有内容的文件');
-  if (!/\.(xlsx|csv|xls|tsv)$/i.test(file.name)) throw Error('请选择 Excel 或 CSV 表格');
-  const textDeck=/\.(csv|tsv)$/i.test(file.name);
+  if (!/\.(xlsx|csv|xls|tsv|txt)$/i.test(file.name)) throw Error('请选择 Excel、CSV、TSV 或 TXT 表格');
+  const textDeck=/\.(csv|tsv|txt)$/i.test(file.name);
   if (file.size > (textDeck ? 32 : 5) * 1024 * 1024) throw Error(textDeck?'含图表格过大，请拆分为每份不超过 32 MB 的文件':'文件不能超过 5 MB');
   const lib = spreadsheet();
   const data = await file.arrayBuffer();
@@ -133,9 +178,9 @@ export const sample = [
 ];
 // A roster may have an extra title row or columns before the student name.
 // Never guess an ID from a labelled class, seat, or telephone column.
-function rosterHeader(lines) {
+export function rosterHeader(lines) {
   for (let i=0;i<Math.min(3,lines.length);i++) {
-    const cells = lines[i].map(cell=>val(cell).replace(/\s+/g,'').replace(/[（(](?:可选|选填|必填)[)）]$/, ''));
+    const cells = lines[i].map(headerText);
     const name = cells.findIndex(v=>/^(?:学生姓名|学生名字|姓名|昵称|学生)$/.test(v));
     const id = cells.findIndex(v=>/^(?:学生学号|学号|学生编号|学生ID)$/i.test(v));
     if (/^(?:题目|题干|问题)$/.test(cells[0]) && /^(?:答案|正确答案|正解)$/.test(cells[1])) return null;
@@ -153,7 +198,7 @@ export function splitRoster(lines, n = 4, random = Math.random) {
     skipped = 0, empty = 0, invalid = 0;
   if (!Number.isInteger(n) || n < 2 || n > 12) throw Error('分组数量需要在 2 至 12 组之间');
   const layout = rosterHeader(lines);
-  if (!layout && lines.slice(0,3).some(row=>/^(?:题目|题干|问题)$/.test(val(row[0])) && /^(?:正确答案|答案|正解)$/.test(val(row[1]))))
+  if (!layout && questionHeader(lines))
     throw Error('这是题目表格，请在「导入题库」中选择此文件。');
   for (const [i, line] of lines.entries()) {
     if (layout && i<=layout.header) continue;

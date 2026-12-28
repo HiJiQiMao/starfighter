@@ -20,7 +20,7 @@ with sync_playwright() as pw:
  }""")
  def hit(sel):p.locator(sel).first.click()
  try:
-  hit('#bankBtn');hit('#modalActions .gold');p.locator('#fileBank').set_input_files({'name':'test.csv','mimeType':'text/csv','buffer':'题目,正确答案,干扰项1\n自拟临时题目,星球,地壳'.encode()})
+  hit('#bankBtn');hit('#newImport');p.locator('#fileBank').set_input_files({'name':'test.csv','mimeType':'text/csv','buffer':'题目,正确答案,干扰项1\n自拟临时题目,星球,地壳'.encode()})
   p.wait_for_function("()=>!document.querySelector('#modalActions .gold').disabled");hit('#useOnce')
   hit('#moreBtn');hit('[data-mode=relay]');hit('#importRoster');p.locator('#groupsCount').select_option('2');p.locator('#namesPaste').fill('模拟甲\n模拟乙\n模拟丙\n模拟丁');hit('#shuffleNames');hit('#modalActions .gold');hit('#closeBtn');hit('#closeBtn')
   for i in range(6):

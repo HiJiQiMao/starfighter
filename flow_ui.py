@@ -102,7 +102,7 @@ def review_history():
 @case('玩法大厅更换内置题库后回原入口，保留单人模式')
 def hub_subject():
     state=run("""
-        ui('#rushBtn');ui('#moreBtn');ui('#modalActions button:last-child');ui('.bank:nth-of-type(2)');
+        ui('#rushBtn');ui('#moreBtn');ui('#modalActions button:last-child');ui('.bank:nth-of-type(2)');ui('#modalActions .gold');
         return [!el('#modal').hidden,el('#title').textContent,el('#body').textContent.includes('24 题'),el('#rushBtn').getAttribute('aria-pressed')]
     """)
     check(state,[True,'选择玩法',True,'true'])
@@ -112,7 +112,7 @@ def hub_subject():
 @case('玩法大厅导入或取消文件，按原路径返回')
 def hub_custom():
     run("""ui('#rushBtn');ui('#moreBtn');ui('#modalActions button:last-child');
-           ui('#modalActions .gold');tap('Escape');ui('#modalActions .gold')""")
+           ui('#newImport');tap('Escape');ui('#newImport')""")
     upload()
     data=run("""return [!el('#modal').hidden,el('#title').textContent,el('#body').textContent.includes('我的题库 · 2 题'),
                         el('#rushBtn').getAttribute('aria-pressed')]""")
@@ -310,12 +310,12 @@ def many_runs():
 
 @case('自定义问题返回首页后清除隐藏副本，再选内置题库生效')
 def clear_custom():
-    run("ui('#bankBtn');ui('#modalActions .gold')")
+    run("ui('#bankBtn');ui('#newImport')")
     upload()
     data=run("""ui('#launchBtn');questionNow();
              const q=el('#question').textContent;ui('#left');advance();finishNow();homeNow();
              const hidden=el('#flight').textContent.includes('离线测试题');
-             ui('#bankBtn');ui('button.bank');ui('#launchBtn');questionNow();
+             ui('#bankBtn');ui('button.bank');ui('#modalActions .gold');ui('#launchBtn');questionNow();
              return [q.startsWith('离线测试题'),hidden,el('#question').textContent.startsWith('离线测试题'),
                      JSON.stringify(localStorage).includes('离线测试题')]
     """)

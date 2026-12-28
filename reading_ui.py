@@ -52,7 +52,7 @@ def check(browser,channel,source,folder,light):
     page.goto(source.resolve().as_uri());page.evaluate('document.fonts.ready');page.wait_for_timeout(180)
     def run(js):return page.evaluate('()=>{'+js+'}')
     assert run('return !!el("#world").getContext("webgl2")') != light
-    run('advance(9);ui("#bankBtn");ui("#modalActions .gold")')
+    run('advance(9);ui("#bankBtn");ui("#newImport")')
     table=io.StringIO()
     row=[passage,correct,wrong]
     assert [len(s) for s in row]==[120,48,48]
@@ -101,7 +101,7 @@ def check(browser,channel,source,folder,light):
     short=[]
     if light:
         page.reload();page.evaluate('document.fonts.ready')
-        run('advance(9);ui("#bankBtn");ui("#modalActions .gold")')
+        run('advance(9);ui("#bankBtn");ui("#newImport")')
         sample=io.StringIO()
         csv.writer(sample).writerows([['题目','正确答案','干扰项1'],[passage[:32],correct[:14],wrong[-14:]]])
         page.locator('#fileBank').set_input_files(dict(name='短题.csv',mimeType='text/csv',buffer=sample.getvalue().encode('utf-8-sig')))

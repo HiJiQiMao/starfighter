@@ -22,7 +22,7 @@ const $ = id => document.getElementById(id),
   selector = (key, title, options, plan) => `<label>${title}<select data-rule="${key}">${list(options, plan[key])}</select></label>`,
   statsLine = values => `<div class="courseStats">${values.map(([title, value]) => `<div><small>${esc(title)}</small><b>${esc(value)}</b></div>`).join('')}</div>`,
   table = (columns, rows) => `<div class="classTable" tabindex="0"><table><thead><tr>${columns.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${row.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`,
-  fileButton = (id, title, accept = '.csv,.tsv,.xlsx,.xls') => `<label class="plainKey fileKey">${title}<input type="file" id="${id}" accept="${accept}" aria-label="${title}"></label>`,
+  fileButton = (id, title, accept = '.csv,.tsv,.txt,.xlsx,.xls') => `<label class="plainKey fileKey">${title}<input type="file" id="${id}" accept="${accept}" aria-label="${title}"></label>`,
   showError = message => { const el = $('deskError'); if (el) { el.hidden = !message; el.textContent = message; if (message) el.scrollIntoView({block:'nearest'}); } },
   taskSummary = (v, text = '') => `<div class="lessonGoal"><div><b>${esc(v.text)}</b><span>${esc(v.caption)}${esc(text)}</span></div><div class="goalRail"><i style="width:${v.fraction * 100}%"></i></div></div>`;
 // Symbols have the same stroke weight as the flight instruments. They are decorative.
@@ -397,8 +397,9 @@ export function createClassroom(host) {
       <div class="deskRow">${fileButton('restoreFleet','恢复机库备份','.json')}${chip('backupFleet','备份机库 · 含姓名学号')}</div>
       </section><section><label>自定义组名 · 用逗号分隔<textarea id="groupNames" autocomplete="off" rows="2" maxlength="400">${esc(names.join('，'))}</textarea></label>
       <div id="rosterStats" role="status"></div><div id="groupPreview" tabindex="0"></div><div class="deskRow">${chip('classAdjust','编辑名单与换组','hidden')}${chip('classNumbers','绑定学号','hidden')}${chip('seatDownload','导出分组 CSV · 含姓名 ↓','hidden')}</div></section></div></div>`,
-      [['取消', back], [context?.pick ? '返回选人' : '使用分组', () => {
+      [['取消', back], [context?.pick ? '选用本班' : '使用分组', () => {
         if(context?.pick) {
+          if (!selected) return showError('请先选择或保存一个班级。');
           if (pending || baseline!==snapshot()) return showError('请先保存班级。要绑定学号，可以点「绑定学号」自动编号。');
           return context.pick(selected);
         }
@@ -627,6 +628,7 @@ export function createClassroom(host) {
     };
     preview();
     refreshClasses();
+    if (context?.selected && shelf.items.includes(context.selected)) loadClass(context.selected);
   }
   function bankPicker(resume,message='') {
     if (resume instanceof Event) resume=null;

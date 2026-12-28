@@ -222,6 +222,8 @@
 #laneSigns div {position:absolute;left:0}
 #laneSigns i {position:absolute;display:grid;place-items:center;transform:translate(-50%,-50%);width:1.56em;height:1.56em;font:800 .64em/1 var(--hud);color:#08233a;background:var(--gate);border-radius:50%;box-shadow:0 1px 5px #021e42a3,inset 0 1px 1px #fff9}
 #laneSigns i.aimed {box-shadow:0 0 0 2px white,0 0 14px var(--gate);background:#113457;color:white}
+#laneSigns i.aimed::after {content:'';position:absolute;top:calc(100% + 5px);width:.5em;height:.5em;border:solid #fff;border-width:0 .18em .18em 0;transform:rotate(45deg);filter:drop-shadow(0 1px 2px #08233a)}
+#laneSigns div:has(.aimed) i:not(.aimed){opacity:.72}
 
 /* Leave the fighter and its bank animation unobstructed during the reveal. */
 #app[data-squad=pair] #battle[data-patrol] #challenge.splitDuel.reveal #feedback:empty {display:none}

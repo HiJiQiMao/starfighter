@@ -678,7 +678,7 @@ class Flight {
     this.gate = { q, right, choices, ...(detail?{detail}:{}), k, left: this.delay, selected: -1, z: 0.31 };
     if (this.answerMode === 'fly' && canFly(q.row)) {
       const card = {q, kind:kindOf(q.row), list:choices, right, typed:false};
-      Object.assign(this.gate, laneState(card, this.delay));
+      Object.assign(this.gate, laneState(card, this.delay, undefined, this.readPause));
     }
     this.signal('question', this.gate);
   }

@@ -504,9 +504,8 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
     risks.push(risk);
     scene.add(...risk);
   }
-  // Each side can pass a gate independently. Keep the gate opacity separate
-  // from the opaque materials shared by aircraft and scenery.
-  const gateMaterials = [0,1].map(()=>[lit,lamp].map(source=>{
+  // Dim the neighbouring openings without affecting the other pilot or scenery.
+  const gateMaterials = Array.from({length:8},()=>[lit,lamp].map(source=>{
     const m=source.clone();
     m.transparent=true;
     m.forceSinglePass=true;
@@ -525,7 +524,7 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       box(tint,0,.09,.03,1.87,.05,.07,1);
       box(tint,0,2.28,0,1.89,.05,.07,1);
     });
-    hoop.children.forEach((mesh,i)=>{mesh.material=gateMaterials[k>>2][i]});
+    hoop.children.forEach((mesh,i)=>{mesh.material=gateMaterials[k][i]});
     scene.add(hoop);return hoop;
   });
   const fences = [-1, 1].map((s) => {
@@ -1065,8 +1064,8 @@ export function createWorld(canvas, quality = 'auto', onBufferChange) {
       if(!hoop.visible)continue;
       const span=gateHalfSpan(h,i);
       if (span<.01) { hoop.visible=false;continue; }
-      const alpha=gateOpacity(h);
-      for (const m of gateMaterials[k>>2]) m.opacity=alpha;
+      const alpha=gateOpacity(h,i);
+      for (const m of gateMaterials[k]) m.opacity=alpha;
       hoop.position.set(gateX(h,i)*width,.02,depth(gateDepth(h,W,H)));
       hoop.scale.set(width*span,unit*gateHeightScale(h,i,span),1);
     }

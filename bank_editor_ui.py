@@ -33,7 +33,7 @@ def check(browser,url,tag):
         return file
     try:
         p.goto(url,wait_until='domcontentloaded',timeout=48000)
-        hit('#bankBtn');gold()
+        hit('#bankBtn');hit('#newImport')
         p.locator('#fileBank').set_input_files(sheet())
         p.wait_for_function("document.querySelector('#checkImport').innerText.includes('可用 25 题')")
         assert '跳过 2 行' in txt('#checkImport')
@@ -77,7 +77,7 @@ def check(browser,url,tag):
         print(tag,'PASS 25 rows, edit, search, pages, warnings, batch, save, HTML/JSON/XLSX/CSV downloads',flush=True)
         btn('返回题库');gold()
         assert txt('#subjectTitle')=='我的题库'
-        hit('#teacherBtn');assert '24 题' in txt('#lessonBank'),txt('#lessonBank')
+        hit('#extraMenu summary');hit('#teacherBtn');assert '24 题' in txt('#lessonBank'),txt('#lessonBank')
         hit('#lessonBank');hit('#courseManage');p.locator('#libSearch').fill('独立课件解析')
         assert challenge in txt('#libRows')
         gold();btn('返回首页')
@@ -104,7 +104,7 @@ def check(browser,url,tag):
         p.on('request',lambda r:errors.append(r.url[:80]) if r.url.startswith('http') else None)
         p.set_default_timeout(16000)
         p.goto(html.as_uri());assert txt('#subjectTitle')=='我的题库'
-        hit('#teacherBtn');assert '24 题' in txt('#lessonBank')
+        hit('#extraMenu summary');hit('#teacherBtn');assert '24 题' in txt('#lessonBank')
         hit('#lessonBank');hit('#courseManage');hit('#libNext')
         assert challenge in txt('#libRows') and not p.evaluate('!!window.UNSAFE')
         hit('#libExport');second=dl('#libHTML','-copy.html')

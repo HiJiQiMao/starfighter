@@ -81,13 +81,13 @@ with sync_playwright() as pw:
           }
           return [el('#title').textContent, el('#body').textContent.includes('历史最佳 ★★★'),answers]''')
         check('本局星级与地图历史最佳分开显示',result[0].count('★') in [1,2] and result[1] and result[2]==6,result)
-        run("homeNow();ui('#bankBtn');ui('#modalActions .gold')")
+        run("homeNow();ui('#bankBtn');ui('#newImport')")
         sample='题目,正确答案,干扰项1,干扰项2,干扰项3,解析,题型\r\n'
         msg=upload(sample+'这个问题的答案是？,答案甲,答案乙\r\n冰是水的固态,TRUE,,,,,判断题\r\n1-4,-3,+4.5')
         check('离线导入表头词、布尔判断和负数题', '可用 3 题' in msg,msg)
         count=run("ui('#modalActions .gold');ui('#bankBtn');return document.querySelectorAll('.bank.on').length")
         check('自选题库启用时内置题库没有虚假勾选',count==0)
-        run("ui('#modalActions .gold')")
+        run("ui('#newImport')")
         limits=sample+'\r\n'.join(f'测试{i},对,错' for i in range(2499))
         msg=upload(limits)
         check('题库上限允许 2499 题','可用 2499 题' in msg,msg[:65])

@@ -33,6 +33,8 @@ clock = r'''(() => {
   window.ui = (selector) => {
     const e = el(selector);
     if (!e || e.disabled || e.closest('[hidden]')) throw Error('unavailable '+selector);
+    const section=e.closest('details:not([open])');
+    if(section && !e.matches('summary')) section.querySelector('summary').click();
     e.click();
   };
   window.key = (code, type='keydown') => window.dispatchEvent(new KeyboardEvent(type, {code,bubbles:true,cancelable:true}));

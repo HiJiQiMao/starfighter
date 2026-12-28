@@ -1,7 +1,7 @@
 {
   "name": "nova-sunchase-1",
   "private": true,
-  "version": "3.0.1",
+  "version": "3.0.2",
   "scripts": {
     "build": "node build.cjs",
     "test": "node test.mjs && node super-test.mjs && node regression.mjs && node performance.mjs && node flow.mjs && node lesson_test.mjs && node tour_test.mjs && node timing_test.mjs && node star_test.mjs && node question_test.mjs && node fleet_test.mjs && node fleet_results.mjs",

@@ -75,20 +75,21 @@ function seconds(key, value) {
 const flag = (id,title,enabled) => `<label class="switch"><input type="checkbox" id="${id}" ${enabled?'checked':''}>${title}</label>`;
 // A shared board colour, independent solo/pair controls and no saved classroom data.
 export function readingDefaults(read) {
-  const options = scope => ({
-    mode:read(scope+'Answer.v1') === 'fly' ? 'fly' : 'choice',
-    pause:read(scope+'ReadPause.v1',true) !== false,
-  });
+  const options = scope => {
+    const mode=read(scope+'Answer.v1') === 'fly' ? 'fly' : 'choice';
+    const saved=read(scope+'ReadPause.v1');
+    return {mode, pause:typeof saved==='boolean' ? saved : mode!=='fly', explicitPause:typeof saved==='boolean'};
+  };
   const tone=read('boardTone.v1');
   return { solo:options('solo'), pair:options('pair'), tone:['light','night'].includes(tone) ? tone : 'glass' };
 }
 export function answerSelector(reading,scope='solo',inFlight=false) {
   const prefs = reading[scope];
   const choices = (attr,values,selected) => `<div class="choiceSwitch">${values.map(([k,name])=>`<button type="button" ${attr}="${k}" aria-pressed="${k===selected}">${name}</button>`).join('')}</div>`;
-  return `<div class="readPrefs" data-scope="${scope}">
+  return `<div class="readPrefs" data-scope="${scope}" data-mode="${prefs?.mode || 'choice'}">
     ${prefs && !inFlight?`<div class="answerSetting" role="group" aria-label="${modes[scope]}答题方式"><strong>答题方式</strong>
     ${choices('data-answer-mode',[['choice','直接点选'],['fly','战机穿门']],prefs.mode)}</div>`:''}
-    ${prefs?`<label class="readToggle" title="倒计时照常进行。关闭后战机安全巡航，题板保持固定。"><input id="readPause" type="checkbox" ${prefs.pause?'checked':''}><span>读题时暂停飞行<small>关闭后慢速巡航，倒计时照常</small></span></label>`:''}
+    ${prefs?`<label class="readToggle"><input id="readPause" type="checkbox" ${prefs.pause?'checked':''}><span>读题时暂停飞行<small id="readHint"></small></span></label>`:''}
     <div class="answerSetting boardTone" role="group" aria-label="题板背景"><strong>题板背景</strong>
     ${choices('data-board-tone',[['glass','透明'],['light','浅色'],['night','深色']],reading.tone)}</div>
     </div>`;
@@ -97,15 +98,25 @@ export function bindAnswerSelector(set) {
   const root=document.querySelector('.readPrefs');
   if (!root) return;
   const scope=root.dataset.scope;
+  const pause=root.querySelector('#readPause');
+  const describe=()=>{
+    if (!pause) return;
+    const fly=root.dataset.mode==='fly';
+    const hint=root.querySelector('#readHint');
+    if (pause.checked) hint.textContent=fly ? '门固定，拖动后松手穿门' : '停飞读题，倒计时照常';
+    else hint.textContent=fly ? '慢速飞行，滑动选道，到点自动穿门' : '慢速巡航，倒计时照常';
+  };
   for(const key of ['answer-mode','board-tone']) {
     const buttons=root.querySelectorAll(`[data-${key}]`);
     for (const button of buttons) button.onclick=()=>{
       for (const node of buttons) node.setAttribute('aria-pressed',String(node===button));
+      if (key==='answer-mode') root.dataset.mode=button.dataset.answerMode;
       set(scope, key==='answer-mode'?'mode':'tone',button.getAttribute('data-'+key));
+      describe();
     };
   }
-  const pause=root.querySelector('#readPause');
-  if (pause) pause.onchange=()=>set(scope,'pause',pause.checked);
+  if (pause) pause.onchange=()=>{set(scope,'pause',pause.checked);describe();};
+  describe();
 }
 export function timingPanel({ scope, model, reading, setReading, persist, select, remember, hasDefault }) {
   const lesson = scope === 'lesson', solo = scope === 'solo';
@@ -118,7 +129,7 @@ export function timingPanel({ scope, model, reading, setReading, persist, select
     <div class="paceActions">${lesson ? flag('paceManual','老师发题',model.manual) : ''}${!solo?flag('paceLecture',lesson?'老师揭晓':'手动继续',model.lecture):''}${!solo?flag('paceOriginal','保留原题选项',model.original):''}</div>
     <div class="paceStatus"><div class="paceReadout" id="paceReadout" role="status"></div><div id="paceError" role="alert"></div></div>
     <div class="paceOptions"><button class="plainKey" id="paceFast">${solo?'开局即答':'连续答题'}</button><button class="textKey" id="paceReset">恢复本模式节奏</button>${lesson?`<button class="textKey" id="defaultPace">设为新课默认</button><button class="textKey" id="clearDefaultPace" ${hasDefault?'':'hidden'}>取消新课默认</button>`:''}</div>
-    <small class="scopeInfo">${lesson?'当前备课已同步。设为新课默认后，本机会记住时间和开关。导出配置也能带走这些设置。':reading[scope]?'穿门时可点答案、点门或拖动后松手。长题、图片和复杂题使用固定题板。':'本模式时间单独保存。手动继续和保留原题选项由双人、分组共用。'}</small>`;
+    <small class="scopeInfo">${lesson?'当前备课已同步。设为新课默认后，本机会记住时间和开关。导出配置也能带走这些设置。':reading[scope]?'滑动选道，点门或点答案可提前穿过。长题、图片和复杂题使用固定题板。':'本模式时间单独保存。手动继续和保留原题选项由双人、分组共用。'}</small>`;
   bindAnswerSelector(setReading);
   const error = byId('paceError');
   const controls = [...node.querySelectorAll('[data-seconds]')];

@@ -47,7 +47,7 @@ with sync_playwright() as pw:
     def open_game(src=args.html):
         p.goto(src.resolve().as_uri());run('document.fonts.ready.then(()=>advance(8))')
     def import_rows(data):
-        run("ui('#bankBtn');ui('#modalActions .gold')")
+        run("ui('#bankBtn');ui('#newImport')")
         p.locator('#fileBank').set_input_files(data if isinstance(data,str) else dict(name='七种题型.json',mimeType='application/json',buffer=json.dumps(data,ensure_ascii=False).encode()))
         p.wait_for_function("!el('#modalActions .gold').disabled || el('#checkImport').textContent.includes('跳过')",polling=60)
         text=run("el('#checkImport').textContent");assert '跳过 0 行' in text and '可用 '+str(7 if isinstance(data,str) else len(data))+' 题' in text,text[:200]
@@ -63,7 +63,7 @@ with sync_playwright() as pw:
         assert not result,(selector,result)
     try:
         open_game();assert run("!!el('#world').getContext('webgl2')")==args.gpu
-        run("ui('#bankBtn');ui('#modalActions .gold')")
+        run("ui('#bankBtn');ui('#newImport')")
         template=download('sevenTemplate','seven.csv')
         open_game();import_rows(str(template));open_game()
         import_rows(rows);run("ui('#importManage');advance()")

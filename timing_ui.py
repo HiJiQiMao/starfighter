@@ -50,7 +50,7 @@ def check(browser,gpu):
         choose('team');values(3.6,2.35,20,2.45);timing(1,2,15,3)
         choose('lesson');values(3.6,2.35,12,2.45);timing(1.5,3,31,4);hit('#paceManual');hit('#paceLecture');hit('#defaultPace');assert '已记住' in read('#paceError')
         assert set(run("return Object.keys(JSON.parse(localStorage.getItem('nova.sunchase4.timings')).lesson)"))=={'first','gap','delay','reveal','useDefault','manual','lecture','original'}
-        hit(gold);p.reload();run('advance(3)');hit('#bankBtn');assert field('#delay')=='33';hit('#timerMore');values(1.5,2,33);hit(gold);hit('#closeBtn')
+        hit(gold);p.reload();run('advance(3)');hit('#bankBtn');hit('#bankOptions summary');assert field('#delay')=='33';hit('#timerMore');values(1.5,2,33);hit(gold);hit('#closeBtn')
         hit('#launchBtn');run("advance(13,100)");assert p.locator('#prompt').is_hidden();run('advance(3,100)');assert p.locator('#prompt').is_visible();assert '33 秒' in read('#topic')
         run('tap("Escape")');assert '暂停' in read('#title');hit(second);assert p.locator('#paceEditor').count()==0
         p.locator('#rendererChoice').select_option('2d' if gpu else '3d');run('advance(3)');assert run("return !!el('#world').getContext('webgl2')")!=gpu
@@ -113,7 +113,7 @@ def mobile(browser):
                 assert page.evaluate("document.activeElement.dataset.pace==='lesson' && document.getElementById('body').scrollTop===0"),w
             else:assert page.locator('#jumpAV').is_hidden()
             touch('#paceManual');touch('#paceLecture');assert check_layout(),w
-            touch('#modalActions .gold');touch('#teacherBtn');touch('#deskTiming');assert check_layout(),w
+            touch('#modalActions .gold');touch('#extraMenu summary');touch('#teacherBtn');touch('#deskTiming');assert check_layout(),w
             touch('#closeBtn');touch('#closeBtn')
         assert not errors,errors
         print('PASS settings and classroom shortcuts by touch in nine viewport sizes, 320–1366 px',flush=True)

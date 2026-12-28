@@ -23,7 +23,7 @@ with sync_playwright() as pw:
             raise AssertionError((selector,p.evaluate('document.activeElement.outerHTML.slice(0,100)')))
         def reader():return p.locator('#lessonReader').aria_snapshot()
         try:
-            tab('#teacherBtn');assert '教师中心' in p.locator('#panel').aria_snapshot()
+            tab('#extraMenu summary');tab('#teacherBtn');assert '教师中心' in p.locator('#panel').aria_snapshot()
             tab('[data-template=teach]');tab('#modalActions .gold');p.evaluate('challengeNow()');key('t');assert '课堂已暂停' in p.locator('#panel').aria_snapshot();key('Escape')
             assert p.evaluate("document.activeElement===el('#matchMode') && document.hasFocus()")
             for i in range(8):
@@ -44,6 +44,7 @@ with sync_playwright() as pw:
             tab('#modalActions .gold');tab('[data-report=people]');assert '实际提交' in p.locator('#panel').aria_snapshot() or '状态' in p.locator('#panel').aria_snapshot()
             with p.expect_download() as dl:tab('#lessonScore')
             assert '匿名编号' in Path(dl.value.path()).read_text('utf8');tab('#modalActions button:nth-child(2)');tab('#clearLesson');tab('#modalActions .gold');key('Escape')
+            tab('#extraMenu summary')
             assert p.locator('#teacherBtn').is_visible() and not p.locator('#lessonReader').text_content() and not errors,errors
             observations['results'].append({'browser':browser,'version':b.version,'questions':8,'keys':'Tab Enter Space T Escape digits','screenreader_tree':True,'anonymous_download':True,'cleared':True,'reduced_motion':True,'errors':errors});print('PASS',observations['results'][-1],flush=True)
         except Exception:

@@ -88,7 +88,10 @@ with sync_playwright() as pw:
         for w,h in viewports:
             size(w,h)
             assert not run("outside('#home button,#tools button,#pilots,h1')"),(w,h)
-            assert run("[...document.querySelectorAll('#deck button,#actionRow button,#teacherBtn')].every(hitCheck)"),(w,h,'quick buttons')
+            assert run("[...document.querySelectorAll('#deck button,#actionRow button,#extraMenu summary')].every(hitCheck)"),(w,h,'quick buttons')
+            run("ui('#extraMenu summary');advance(3)")
+            assert run("[...document.querySelectorAll('#toolList button')].every(hitCheck)"),(w,h,'teacher menu')
+            run("ui('#extraMenu summary');advance(3)")
         size();snap('home');tap('#quickVoyage');tap('#closeBtn');tap('#quickDuel');snap('select');start()
         assert len(set(p.locator('.sideQuestion').all_inner_texts()))==2
         geometry('duel');tap('#audio');assert run("el('#audio').ariaPressed==='true'");tap('#audio')

@@ -28,7 +28,7 @@ def run(browser,channel):
             p.on('pageerror',lambda e:errors.append(str(e)))
             p.on('request',lambda r:errors.append(r.url[:90]) if r.url.startswith(('http:','https:')) else None)
             p.on('console',lambda m:errors.append(m.text[:160]) if m.type=='error' else None)
-            p.goto(stable.as_uri(),timeout=50000);p.locator('#teacherBtn').wait_for()
+            p.goto(stable.as_uri(),timeout=50000);p.locator('#teacherBtn').wait_for(state='attached')
             return p
         def hit(q):p.locator(q).first.click()
         def info(q):return p.locator(q).first.inner_text()
@@ -37,13 +37,15 @@ def run(browser,channel):
         def download(q):
             with p.expect_download() as d:hit(q)
             return Path(d.value.path()).read_bytes()
-        def roster():hit('#teacherBtn');hit('#lessonRoster')
+        def roster():
+            if p.locator('#extraMenu').count(): hit('#extraMenu summary')
+            hit('#teacherBtn');hit('#lessonRoster')
         p=open_profile();p.locator('.pilot').nth(2).click();hit('#routeNext');hit('#audio')
         roster();p.locator('#deskCount').select_option('2')
         fill('#deskPaste','飞行学员甲\n飞行学员乙\n飞行学员丙\n飞行学员丁');hit('#deskOrder')
         fill('#groupNames','春风,星光');fill('#classTitle','原版试用班');hit('#classSave')
         assert '已保存' in info('#classNotice')
-        classes=download('#classExport');p.reload();hit('#bankBtn');hit('#modalActions .gold')
+        classes=download('#classExport');p.reload();hit('#bankBtn');hit('#newImport' if p.locator('#newImport').count() else '#modalActions .gold')
         p.locator('#fileBank').set_input_files(sheet())
         p.wait_for_function("document.querySelector('#checkImport').innerText.includes('可用 25 题')")
         hit('#importManage');p.get_by_role('button',name='保存到本机',exact=True).click()

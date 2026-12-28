@@ -447,7 +447,7 @@ export function createFlat(canvas, requestDraw = () => {}) {
       if (span<.01) continue;
       const r=.93*half*span*f, y=gateHeight()*gateHeightScale(h,i,span)*f, ink=gateColors[i];
       local(u,v,1);
-      c.globalAlpha=gateOpacity(h);
+      c.globalAlpha=gateOpacity(h,i);
       poly(ink+'16',[-r,0,-r,-y,r,-y,r,0],ink,2.4*U*f);
       for(let j=-1;j<=1;j+=2){
         const t=r*j;

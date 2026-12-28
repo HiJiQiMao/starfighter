@@ -20,7 +20,7 @@ with sync_playwright() as pw:
         return p.locator('#checkImport').inner_text()
     try:
         check('deferred startup',p.evaluate('typeof XLSX')=='undefined','XLSX')
-        click('#bankBtn');click('#modalActions .gold')
+        click('#bankBtn');click('#newImport')
         for ext in ['xls','xlsx']:
             buf=p.evaluate('''ext=>{const book=XLSX.utils.book_new();
             const first=XLSX.utils.aoa_to_sheet([['题目','答案','干扰项'],['单位测试甲','1','2'],['单位测试乙','-5','+4.5']]);
@@ -29,7 +29,9 @@ with sync_playwright() as pw:
             msg=load('two.'+ext,base64.b64decode(buf));check(ext+' first sheet', '可用 2 题' in msg and '单位测试甲' in msg,msg)
         msg=load('q.tsv','题目\t正确答案\t干扰项\n文字 <b>保留原样</b>\t甲\t乙'.encode('utf-8-sig'))
         check('TSV and text escaping','可用 1 题' in msg and '<b>保留原样</b>' in msg and not p.locator('#checkImport p b').count(),msg)
-        for name,data,reason in [('blank.csv',b'','有内容'),('bad.txt',b'a,b,c','Excel'),('oversize.xlsx',b'x'*(5*1024*1024+1),'5 MB')]:
+        msg=load('sample.txt',b'a,b,c')
+        check('delimited TXT','可用 1 题' in msg and p.locator('#modalActions .gold').is_enabled(),msg)
+        for name,data,reason in [('blank.csv',b'','有内容'),('bad.doc',b'a,b,c','Excel'),('oversize.xlsx',b'x'*(5*1024*1024+1),'5 MB')]:
             msg=load(name,data);check(name,reason in msg and p.locator('#modalActions .gold').is_disabled(),msg)
         large=base64.b64decode(p.evaluate('''()=>{const b=XLSX.utils.book_new();const s=XLSX.utils.aoa_to_sheet([['题目','答案','干扰项'],['首题','正确','错误']]);s.A2502={t:'s',v:'不能被截掉'};s['!ref']='A1:C2502';XLSX.utils.book_append_sheet(b,s,'一');return XLSX.write(b,{type:'base64',bookType:'xlsx'})}'''))
         msg=load('sparse.xlsx',large);check('sparse XLSX limit after blanks','2,500' in msg and p.locator('#modalActions .gold').is_disabled(),msg)

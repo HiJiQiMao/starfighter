@@ -228,8 +228,9 @@ export function createBankDesk({show, banks, replaceActive, activeBank, remember
     else if (saved && !existing.saved) commit(decks.map(d=>d===existing ? {...d,saved} : d));
     return rows;
   }
-  function open({rows, name, apply, back, warnings=[], subject=0}) {
+  function open({rows, name, apply, back, warnings=[], subject=0, allSubjects=false, create=false}) {
     const built = banks.map(([title,questions])=>({name:title.split(' ')[0],rows:questions,builtin:true}));
+    if (allSubjects) built.push({name:'全科挑战',rows:banks.flatMap(bank=>bank[1]),builtin:true});
     let pending = rows && !find(rows) ? {rows,name:unique(name || '当前课堂'),pending:true} : null;
     // Keep the outer import preview in sync after saving, renaming or deleting its bank.
     let previewRows=rows, previewChanged=false;
@@ -238,7 +239,7 @@ export function createBankDesk({show, banks, replaceActive, activeBank, remember
       const item=find(previewRows);
       back(item ? {rows:item.rows,name:item.name,subject:0,warnings:[]} : null);
     }
-    let selected = pending || find(rows) || decks[0] || built[Math.max(0,subject-1)];
+    let selected = pending || find(rows) || (allSubjects ? built.at(-1) : built[subject-1]) || decks[0] || built[0];
     let working, draftName, dirty, page, query, checked, notices;
     // A batch lives only in this editor. Pinning it is explicit on shared computers.
     // Match by object identity so that an old bank with the same title can never be included.
@@ -274,7 +275,10 @@ export function createBankDesk({show, banks, replaceActive, activeBank, remember
       if (!working.length) return alert('请先添加题目。');
       if (use && !dirty && !selected.builtin && find(selected.rows) && (!shouldSave || selected.saved)) return apply(selected.rows);
       try {
-        if (selected.builtin && !dirty && use) return apply(selected.rows,true,built.indexOf(selected)+1);
+        if (selected.builtin && !dirty && use) {
+          const index=built.indexOf(selected);
+          return apply(selected.rows,true,index===banks.length ? 0 : index+1);
+        }
         if (decks.some(d=>d!==selected && d.name===draftName)) return alert('题库已重名，请先改名。');
         const current = decks.includes(selected);
         const item={name:draftName,rows:dirty ? working.slice() : selected.rows,saved:shouldSave};
@@ -290,7 +294,7 @@ export function createBankDesk({show, banks, replaceActive, activeBank, remember
       if (!dirty && (selected.saved || selected.builtin)) return '使用题库';
       return writable ? '保存并使用' : '仅本页使用';
     }
-    const filePicker = label => `<label class="fileKey plainKey">${label}<input type="file" id="libFile" accept=".xlsx,.xls,.csv,.tsv,.json,.html,.htm"></label>`;
+    const filePicker = label => `<label class="fileKey plainKey">${label}<input type="file" id="libFile" accept=".xlsx,.xls,.csv,.tsv,.txt,.json,.html,.htm"></label>`;
     function list(message='') {
       const options=[...decks,...(pending && !decks.some(d=>d.rows===pending.rows) ? [pending] : []),...(onlyMine?[]:built)];
       if (!options.includes(selected)) options.unshift(selected);
@@ -584,7 +588,7 @@ export function createBankDesk({show, banks, replaceActive, activeBank, remember
         return ()=>download(fileName+'.xlsx',data,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       });
     }
-    begin(selected);
+    begin(create ? {name:unique('新题库'),rows:[]} : selected);
   }
   return {open, accept, first, baseName, find, bindUse, usageNote, filterMine, filterControl, deleteButton, confirmRemove,
     get items(){return decks.slice();},

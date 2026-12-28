@@ -18,7 +18,7 @@ with sync_playwright() as pw:
  def pauseleave():
   p.keyboard.press('Escape');assert '暂停' in p.locator('#title').inner_text();hit('#modalActions button');p.get_by_text('首页',exact=True).click()
  try:
-  hit('#moreBtn');see('modes');hit('#closeBtn');hit('#evoBtn');see('tech');hit('[data-form="6"]')
+  hit('#moreBtn');see('modes');hit('#closeBtn');hit('#extraMenu summary');hit('#evoBtn');see('tech');hit('[data-form="6"]')
   p.wait_for_timeout(350);see('showroom');hit('#galleryPilot');hit('#prevForm');see('ship5');hit('#exitGallery')
   hit('#closeBtn');openmode('expedition');see('routeMap');assert p.locator('.node:disabled').count()==5;hit('.node');hit('#modalActions .gold');p.wait_for_timeout(550);pauseleave()
   openmode('survival');p.wait_for_timeout(550);assert '生存' in p.locator('#distance').inner_text();pauseleave()

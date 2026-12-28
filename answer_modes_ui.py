@@ -1,4 +1,4 @@
-"""Offline regression for 3.0.1 bank selection, independent duels and both solo controls."""
+"""Offline regression for 3.0.2 bank selection, independent duels and both solo controls."""
 import argparse
 import json
 from pathlib import Path
@@ -33,7 +33,7 @@ def exercise(page):
     def refresh():
         page.reload();run('document.fonts.ready.then(()=>advance(3))')
     def upload(title,rows,teacher=False):
-        if not teacher:run("ui('#bankBtn');gold()")
+        if not teacher:run("ui('#bankBtn');ui('#newImport')")
         file={'name':title+'.json','mimeType':'application/json','buffer':json.dumps(rows,ensure_ascii=False).encode()}
         at('#courseFile' if teacher else '#fileBank').set_input_files(file)
         page.wait_for_function("!el('#modalActions .gold').disabled && el('#modalActions .gold').textContent==='保存并使用'",polling=40)
@@ -77,7 +77,7 @@ def exercise(page):
     run("ui('#bankLibrary')");assert at('#libPicker option').count()==2
     refresh();assert '第二课' in at('#activeBank').inner_text();shot('home')
     run("ui('#bankBtn')");assert at('#mineOnly').is_checked() and not at('.bank').count();shot('mine')
-    run("ui('[data-mine=\\\"1\\\"]');ui('#teacherBtn');ui('#lessonBank')")
+    run("ui('[data-mine=\\\"1\\\"]');ui('#modalActions .gold');ui('#teacherBtn');ui('#lessonBank')")
     assert '英语题甲' in at('#coursePreview').inner_text() and not at('[data-subject="0"]').count()
     upload('第三课',gamma,True);run("gold();ui('#closeBtn')");assert read('customBank')=='第三课'
     refresh();run("ui('#quickDuel')");assert at('[data-duel-mode=split]').is_disabled()
@@ -85,7 +85,7 @@ def exercise(page):
     refresh();upload('临时卷', [['保密题','甲','乙']]);run("ui('#useOnce');ui('#launchBtn');questionNow()")
     assert at('#question').inner_text()=='保密题' and '保密题' not in run('JSON.stringify(localStorage)')
     refresh();assert '第三课' in at('#activeBank').inner_text()
-    run("ui('#bankBtn');ui('#mineOnly');ui('.bank:nth-of-type(2)')")
+    run("ui('#bankBtn');ui('#mineOnly');ui('.bank:nth-of-type(2)');ui('#modalActions .gold')")
     name=at('#subjectTitle').inner_text();refresh();assert name==at('#subjectTitle').inner_text()!='我的题库'
     upload('第二课',beta);run('gold()');assert len(read('savedBanks.v1')['banks'])==3
     # A failed write never changes the previous bank or prevents a one-page import.
@@ -125,7 +125,7 @@ def exercise(page):
     q=at('#tacticPrompt').inner_text();answer=next(r[1] for r in beta if r[0]==q)
     point=target(at('#shieldAnswer').get_by_text(answer,exact=True).locator('..'))
     page.touchscreen.tap(*point);run('advance(1,16)');assert '答对了' in at('#tacticFeedback').inner_text()
-    refresh();run("ui('#comfortBtn');ui('[data-pace=solo]');ui('[data-answer-mode=fly]');ui('#closeBtn')")
+    refresh();run("ui('#comfortBtn');ui('[data-pace=solo]');ui('[data-answer-mode=fly]');ui('#readPause');ui('#closeBtn')")
     refresh();run("ui('#bankBtn')");assert at('[data-answer-mode=fly]').get_attribute('aria-pressed')=='true'
     run("ui('#closeBtn')");voyage();assert at('#flight').get_attribute('data-tactic')=='lane'
     geometry('flight')

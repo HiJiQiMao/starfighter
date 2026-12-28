@@ -81,7 +81,7 @@ function open(g,card,kind,target=null,replacing=false){
   g.goal=g.x;
   g.tilt=0;
   beginReading(g);
-  g.challenge=kind==='lane' && g.answerMode==='fly' && canFly(card.q.row) ? laneState(card,g.delay)
+  g.challenge=kind==='lane' && g.answerMode==='fly' && canFly(card.q.row) ? laneState(card,g.delay,undefined,g.readPause)
     : {card,kind:kind==='lane'?'choice':kind,target,limit:g.delay,left:g.delay,elapsed:0};
   g.safe=Math.max(g.safe,.75);
   g.signal('tacticalOpen',g.challenge);

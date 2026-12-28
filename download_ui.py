@@ -47,7 +47,7 @@ def check(browser,url,folder,web):
         at('#fallbackMsg').wait_for()
         assert '版本不一致' in at('#fallbackMsg').inner_text()
         page.unroute('**/*.html?*',stale)
-    at('#bankBtn').click();at('#modalActions .gold').click()
+    at('#bankBtn').click();at('#newImport').click()
     marker='仅供本页测试的私有题目'
     at('#fileBank').set_input_files({'name':'私有章节.csv','mimeType':'text/csv','buffer':f'题目,答案,干扰项\n{marker},一,二'.encode('utf8')})
     page.wait_for_function("document.querySelector('#checkImport').innerText.includes('可用 1 题')")
@@ -70,7 +70,7 @@ def check(browser,url,folder,web):
     page.set_default_timeout(12000);page.goto(file.as_uri())
     assert page.locator('#subjectTitle').inner_text()=='全科挑战'
     assert page.locator('#brand small').inner_text()==version
-    page.locator('#bankBtn').click();page.locator('#modalActions .gold').click()
+    page.locator('#bankBtn').click();page.locator('#newImport').click()
     assert page.evaluate("typeof XLSX.read")== 'function'
     page.reload();page.locator('#quickDuel').click();page.locator('#modalActions .gold').click()
     page.locator('.sideQuestion').first.wait_for();assert len(set(page.locator('.sideQuestion').all_inner_texts()))==2

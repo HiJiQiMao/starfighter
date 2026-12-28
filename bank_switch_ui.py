@@ -72,7 +72,7 @@ def exercise(p):
         at(selector).set_input_files({'name':name,'mimeType':'application/octet-stream','buffer':data})
         return data
     def load(name,rows,mode='save',start=True):
-        if start:run("ui('#bankBtn');gold()")
+        if start:run("ui('#bankBtn');ui('#newImport')")
         previous=read('savedBanks.v1')
         data=upload('#fileBank',name,rows)
         wait("!el('#checkImport').textContent.includes('正在检查')")
@@ -99,18 +99,18 @@ def exercise(p):
     alpha=table('语文练习',6);beta=table('数学练习',8);gamma=table('英语练习',5)
     labels=['随堂检测','随堂检测 (2)','单词复习']
     roster=[['班级','学号（可选）','学生姓名'],['一班','0001','学员甲'],['一班','0002','学员甲'],['一班','0002','学员甲'],['一班','0010','学员乙'],['一班','0011','学员丙']]
-    run("ui('#rushBtn');ui('#bankBtn');gold()")
+    run("ui('#rushBtn');ui('#bankBtn');ui('#newImport')")
     upload('#fileBank','名单.csv',roster);wait("el('#checkImport').textContent.includes('班级')")
     assert at('#modalActions .gold').is_disabled()
     load('随堂检测.csv',alpha,start=False);active(labels[0]);assert read('quiz')
     refresh();actual('语文练习');workbook=load('随堂检测.xlsx',beta);active(labels[1]);actual('数学练习')
     load('随堂检测.csv',beta);assert stored()==labels[:2];active(labels[1])
     run("ui('#quickDuel');ui('#matchImport')");load('单词复习.json',gamma[1:],start=False)
-    assert labels[2] in text('.readyBank') and stored()==labels
-    run("ui('#matchSelect');ui('[data-mine=\\\"1\\\"]');gold();challengeNow()")
+    assert labels[2] in text('#matchSelect') and stored()==labels
+    run("ui('#matchSelect');ui('[data-mine=\\\"1\\\"]');ui('#modalActions .gold');gold();challengeNow()")
     prompts=at('.sideQuestion').all_inner_texts()
     assert len(set(prompts))==2 and all(q.startswith('数学练习') for q in prompts),prompts
-    refresh();run("ui('#quickVoyage');ui('#starBank');ui('[data-mine=\\\"2\\\"]')")
+    refresh();run("ui('#quickVoyage');ui('#starBank');ui('[data-mine=\\\"2\\\"]');ui('#modalActions .gold')")
     assert labels[0] in text('#starBank') and labels[1] not in text('#starBank')
     run("ui('#starLaunch');until(()=>!el('#tactics').hidden)")
     assert text('#tacticPrompt').startswith('语文练习')
@@ -152,7 +152,7 @@ def exercise(p):
     assert at('#hallClass').input_value()=='' and '快速分组' in text('.readyTeams')
     assert read('savedClasses.v1')==saved and '重新选择班级' in text('#setupError')
     select('#hallClass',0)
-    run("ui('#matchSelect');ui('[data-mine=\\\"1\\\"]')");assert at('#hallClass').input_value()=='0'
+    run("ui('#matchSelect');ui('[data-mine=\\\"1\\\"]');ui('#modalActions .gold')");assert at('#hallClass').input_value()=='0'
     run('gold();challengeNow()');assert text('#task').startswith('数学练习')
     first_team=text('#task')
     run("ui('#pauseBtn');ui('#changeQuestion');advance(2)")
@@ -161,7 +161,7 @@ def exercise(p):
     select('#studentPilot','0001');run("gold();ui('[data-seat=\\\"1\\\"]')")
     assert '0001' not in text('#studentPilot');select('#studentPilot','0002');run('gold()')
     assert '学员甲·2' in text('#chooseShips')
-    run("ui('#matchSelect');ui('[data-mine=\\\"0\\\"]')");assert '学员甲·2' in text('#chooseShips') and '单词复习' in text('.readyBank')
+    run("ui('#matchSelect');ui('[data-mine=\\\"0\\\"]');ui('#modalActions .gold')");assert '学员甲·2' in text('#chooseShips') and '单词复习' in text('#matchSelect')
     refresh();assert read('savedClasses.v1')==saved
     print('PASS multiple classes, sample roster, header mapping, ID zeros, duplicate names, seat isolation, team redraw and switch',flush=True)
     run("ui('#bankBtn');ui('#mineOnly')");assert not at('.bank').count();sizes('banks')
@@ -194,7 +194,7 @@ def exercise(p):
     on_screen(at('#changeQuestion'));run('advance(3,16)');new_pair=at('.sideQuestion').all_inner_texts()
     assert len(set(new_pair))==2 and all(x!=y and y.startswith('英语练习') for x,y in zip(old_pair,new_pair))
     run("ui('.u0 [data-answer]');ui('#pauseBtn')");assert not at('#changeQuestion').count()
-    run('gold();advance(6)');assert '已锁定' in text('.u0 b') and '请选择' in text('.u1 b')
+    run('gold();advance(6)');assert '已锁定' in text('.u0 b') and '滑动选道' in text('.u1 b')
     run("ui('.u1 [data-answer]');advance(6)");assert 'reveal' in at('#challenge').get_attribute('class')
     refresh();run("ui('#quickVoyage');ui('[data-answer-mode=fly]');ui('#starLaunch');until(()=>!el('#tactics').hidden)")
     first=text('#tacticPrompt');run("ui('#pauseBtn');ui('#changeQuestion');advance(2)")
@@ -261,7 +261,7 @@ def exercise(p):
     run('gold()');active('管理页保存')
     assert read('customBank')=='管理页保存'
     actual('数学练习');active('管理页保存')
-    run("ui('#bankBtn');ui('.bank:nth-of-type(2)')")
+    run("ui('#bankBtn');ui('.bank:nth-of-type(2)');ui('#modalActions .gold')")
     built_in=text('#subjectTitle')
     assert built_in not in ('全科挑战','我的题库')
     load('本页练习.csv',alpha,'once');click('#bankBtn');delete('本页练习')

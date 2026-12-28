@@ -20,7 +20,7 @@ def run(url,channel):
             event.value.save_as(f)
             return f
         def enter():
-            hit('#teacherBtn');hit('#lessonRoster')
+            hit('#extraMenu summary');hit('#teacherBtn');hit('#lessonRoster')
         try:
             p.goto(url,wait_until='domcontentloaded',timeout=50000)
             enter()

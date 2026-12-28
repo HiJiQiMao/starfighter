@@ -9,7 +9,7 @@ import { Flight } from './flight.js';
 import { FlightTrace } from './replay.js';
 import { StarFlight } from './star-flight.js';
 import { Squad } from './squad.js';
-import { gateX, gateHalfSpan, gateOpacity, pilotScale, cruiseRate, laneState, approachQuestion } from './lanes.js';
+import { gateX, gateHalfSpan, gateOpacity, pilotScale, cruiseRate, laneState, approachQuestion, swipeLane, aimLane, advanceLane } from './lanes.js';
 import { laneAt, laneCenter } from './tactics.js';
 const png='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/w8AAgMBgGp6vAAAAABJRU5ErkJggg==';
 const input=[['乘积','12','14','15','11','三四十二'],['太阳是恒星','对','','','','','判断'],['利润','-0.50','','','','','数字填空'],['质数','3|2','6','8','1','只有两个因数','多选'],['四季','春|夏|秋|冬','','','','','排序'],['冰淇淋','Ice Cream','','','','英文','拼写'],['图块','白','黑','红','','','配图',png]];
@@ -229,7 +229,11 @@ for (const mode of ['duel','coop']) for (const auto of [false,true]) for (const 
   s.aimGate(0,ax);assert.equal(a.lane.selected,first);assert.equal(b.lane.selected,-1);
   s.cancelGate(0,-1);assert.equal(a.lane.selected,-1);
   assert(s.choose(0,first));assert(!s.choose(0,(first+1)%a.lane.card.list.length));
-  s.tick(.2);assert.equal(s.state,'question');assert.equal(a.answer,null);assert(a.lane.z<.22);assert.equal(b.lane.z,.22);
+  const depths=[a.lane.z,b.lane.z];
+  s.tick(.2);assert.equal(s.state,'question');assert.equal(a.answer,null);
+  assert(a.lane.z<depths[0]);
+  if(readPause)assert.equal(b.lane.z,.22);
+  else assert(b.lane.z<depths[1] && b.lane.z>a.lane.z);
   s.tick(.25);assert.equal(a.answer,first);assert.equal(a.lane,null);assert.equal(b.answer,null);assert.equal(a.x,ax);
   assert.equal(s.answered,0);assert.equal(s.correct,0);assert(!s.choose(0,first));
   s.tick(s.left-.01);assert(s.choose(1,second));s.tick(1.7);
@@ -320,6 +324,71 @@ for(const auto of [false,true]){
   assert.equal(s.second.lane,null);assert(!s.choose(1,s.q.right));s.tick(.38);assert.equal(s.state,'question');
   s.tick(.02);assert.equal(s.state,'reveal');assert.equal(s.correct,1);assert.equal(s.errors.length,1);
 }
+// Automatic gates move on the answer clock at every frame rate. A pilot can
+// aim late, reverse direction and let go without prematurely committing.
+for (const fps of [12, 30, 60, 120]) {
+  for (const side of [undefined, 0, 1]) {
+    for (const count of [2, 3, 4]) {
+      const lane = laneState({list:Array(count)}, 8, side, false);
+      const pilot = { lane, x:lane.centre, goal:lane.centre, tilt:0, readPause:false };
+      const choices = [];
+      const step = () => advanceLane(pilot, 1/fps, choice => choices.push(choice));
+      const far = lane.z;
+      const view = {center:640, bottom:505, half:290, pilotHalf:360, pilotY:595};
+      const drag = {lane, start:200, startY:620, below:true, previous:-1};
+      aimLane(pilot, swipeLane(drag,view,45,615));
+      assert.equal(lane.selected,0);
+      for (let i=0; i<3*fps; i++) step();
+      assert(lane.z<far && lane.z>0);
+      const stopped = lane.z;
+      pilot.readPause = true;
+      for (let i=0; i<fps; i++) step();
+      near(lane.z,stopped);
+      near(lane.left,4);
+      pilot.readPause = false;
+      for (let i=0; i<4*fps-1; i++) step();
+      assert(lane.z<stopped && lane.z>0);
+      assert.equal(lane.locked,-1);
+      aimLane(pilot,gateX(lane,count-1));
+      step();
+      near(lane.left,0);
+      assert.equal(lane.locked,count-1);
+      assert(!choices.length);
+      aimLane(pilot,gateX(lane,0));
+      for (let i=0; i<Math.ceil(.44*fps); i++) step();
+      assert.deepEqual(choices,[count-1]);
+      near(pilot.x,gateX(lane,count-1));
+      near(pilot.tilt,0);
+    }
+  }
+}
+for (const mode of ['duel','coop']) {
+  const s=duel(bank.slice(0,2),{mode,auto:true,readPause:false,answerMode:'fly',delay:8});
+  s.question();
+  const [left,right]=s.people;
+  const answer=s.questionFor(1).right;
+  assert(s.choose(0,s.q.right));
+  s.tick(.5);
+  assert.equal(s.state,'question');
+  assert.equal(left.answer,s.q.right);
+  assert.equal(right.answer,null);
+  s.aimGate(1,gateX(right.lane,answer));
+  s.tick(s.left);
+  assert.equal(s.state,'question');
+  assert.equal(right.lane.locked,answer);
+  assert(!s.choose(1,0));
+  s.tick(.44);
+  assert.equal(s.state,'reveal');
+  assert.equal(right.answer,answer);
+  near(s.spent,8);
+}
+const noAim=fly([bank[0]],{readPause:false});
+until(noAim,()=>noAim.lane);
+until(noAim,()=>!noAim.lane);
+assert(noAim.results[0].timeout);
+assert.equal(noAim.results[0].choice,null);
+console.log('PASS slow approach, paused/resumed flight, late lane changes, automatic split crossing and untouched timeout');
+
 // Drag to a gate, then release mid-turn. Continuous motion cannot overshoot.
 for(const fps of [15,30,60,120]){
   const g=fly([bank[0]]);until(g,()=>g.lane);g.steer(.75);g.tick(1/fps);

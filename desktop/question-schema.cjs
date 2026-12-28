@@ -81,8 +81,11 @@ function normalizeQuestion(cells) {
   if(kind==='multi' || kind==='order'){
     const items=parts(answer);
     const max=kind==='multi'?4:6;
-    check(items.length>=2 && items.length<=max && new Set(items).size===items.length && items.every(x=>x && x.length<=48),
-      `请用 | 隔开 2 至 ${max} 个不同的答案，每项最多 48 字`);
+    const distinct=new Set(items).size;
+    check(items.length>=2 && items.length<=max && items.every(x=>x && x.length<=48),
+      `请用 | 隔开 2 至 ${max} 个答案，每项最多 48 字`);
+    check(kind==='order' ? distinct>=2 : distinct===items.length,
+      kind==='order'?'排序题至少需要两种不同的选项':'多选题答案不能重复');
     if(kind==='multi'){
       check(wrong.length>0 && wrong.length+items.length<=6,'多选题要有干扰项，合计不超过 6 项');
       check(wrong.every(x=>!items.includes(x) && !/[|｜]/.test(x)),'干扰项不能包含答案或分隔符');

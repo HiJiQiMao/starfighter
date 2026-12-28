@@ -1,5 +1,5 @@
 // Both solo routes and both seats share the same gate geometry and active clock.
-// Reading never moves a target. Only an explicit aim can start a crossing.
+// A moving gate can reach the jet on its own. A pilot must still choose a lane.
 export const laneCenter = (index, count) => (index + .5) * 2 / count - 1;
 export function laneAt(x, count) {
   const k = (x + 1) * .5 * count;
@@ -13,6 +13,19 @@ export function lanePointer(view, x, y) {
   const t=Math.max(0,Math.min(1,(y-view.bottom)/Math.max(1,view.pilotY-view.bottom)));
   return (x-view.center)/(view.half+(view.pilotHalf-view.half)*t);
 }
+// Below the gates the pilot can use either thumb, even on a wide board.
+// Starting a new swipe steps from the previous aim, without a jump to the finger.
+export function swipeLane(drag, view, x, y) {
+  if (!drag.below || drag.startY-y>=24 && y<=view.bottom) return lanePointer(view,x,y);
+  const {lane, previous, start}=drag;
+  const count=lane.card.list.length;
+  const origin=previous<0 ? (count-1)*.5 : previous;
+  const pitch=Math.max(34,Math.min(82,view.pilotHalf*lane.half*2/count));
+  // Keep the fractional position. aimLane applies its boundary tolerance to
+  // this one as well as to swipes across the physical openings.
+  const index=Math.max(0,Math.min(count-1,origin+(x-start)/pitch));
+  return gateX(lane,index);
+}
 export function gateAt(h, view, x, y) {
   if (y<view.top || y>view.bottom) return -1;
   const local=((x-view.center)/view.half-h.centre)/h.half;
@@ -20,6 +33,8 @@ export function gateAt(h, view, x, y) {
 }
 // Leave space for the fixed question panel above the physical gates.
 const approach = .22;
+const farGate = .264;
+const nearGate = .065;
 export const flightHalfWidth = (width, height) => Math.min(width * .351, height * .464);
 // Short windows put a second row of options over the horizon. Move the gates
 // towards the pilot in the projection only, preserving the same crossing time.
@@ -65,15 +80,19 @@ export function gateHalfSpan(h, index) {
   return base+Math.max(0,span-base)*smooth((h.travel-.14)/.51);
 }
 // The sill clears the wings before the frame dissolves behind the jet.
-export const gateOpacity = h => 1-smooth((h.travel-.78)/.215);
+export const gateOpacity = (h,index=h.selected) => {
+  const focus=h.selected>=0 && index!==h.selected ? .57 : 1;
+  return focus*(1-smooth((h.travel-.78)/.215));
+};
 export function gateHeightScale(h,index,span) {
   return index===h.locked ? 1+.1*smooth(h.travel/.45) : Math.min(1,span*h.card.list.length/h.half);
 }
-export function laneState(card, delay, side) {
+export function laneState(card, delay, side, paused=true) {
   // Coordinates are local to one pilot. A two-player lane never straddles the centreline.
   const centre = side == null ? 0 : side ? .56 : -.56;
   const half = side == null ? 1 : .42;
-  return { centre, half, kind:'lane', card, limit:delay, left:delay, elapsed:0, z:approach, selected:-1, locked:-1, travel:0, velocity:0 };
+  return { centre, half, kind:'lane', card, limit:delay, left:delay, elapsed:0,
+    z:paused ? approach : farGate, selected:-1, locked:-1, travel:0, velocity:0 };
 }
 export function gateX(h, index) {
   return h.centre + h.half * laneCenter(index, h.card.list.length);
@@ -101,6 +120,7 @@ export function takeLane(g, index) {
   if (!h || h.locked >= 0 || !Number.isInteger(index) || index < 0 || index >= h.card.list.length) return false;
   h.selected = h.locked = index;
   h.from = g.x;
+  h.fromDepth = h.z;
   h.tilt = g.tilt;
   // Lock the answer at input time. A last-instant answer still gets the
   // entire fly-through, without billing animation time as thinking time.
@@ -113,10 +133,15 @@ export function takeLane(g, index) {
     Math.max(0,Math.sign(distance)*h.velocity*crossing*alignment));
   return true;
 }
-export function advanceLane(g, seconds, finish) {
+export function advanceLane(g, seconds, finish, paused=g.readPause) {
   const h = g.lane;
   if (!h || seconds <= 0) return;
   if (h.locked < 0) {
+    // Spread the approach over the remaining reading time. Holding or resuming
+    // in the middle of a question leaves the gate exactly where the pilot saw it.
+    if (!paused && h.left>0) {
+      h.z += (nearGate-h.z)*Math.min(1,seconds/h.left);
+    }
     h.elapsed = Math.min(h.limit, h.elapsed + seconds);
     h.left = Math.max(0, h.limit - h.elapsed);
     // Critically damped steering. Solve the spring exactly so a slow screen
@@ -132,6 +157,10 @@ export function advanceLane(g, seconds, finish) {
     }
     if (h.left > 1e-7) return;
     if (h.selected < 0) return finish(null);
+    if (!paused) {
+      takeLane(g,h.selected);
+      return;
+    }
     // A deliberate aim can stay adjustable right up to the deadline.
     g.x = g.goal;
     g.tilt = 0;
@@ -143,7 +172,7 @@ export function advanceLane(g, seconds, finish) {
   g.x = h.from + (g.goal-h.from)*smooth(side) + h.tangent*side*remaining*remaining;
   g.tilt = h.tilt*remaining + Math.tanh((g.goal-h.from)*1.7)*.43*Math.sin(side*Math.PI);
   // Align before crossing the sill, then let it pass behind the tail.
-  h.z = approach * (1 - 1.4*t*t - .56*t**8);
+  h.z = h.fromDepth * (1 - 1.4*t*t) - approach*.56*t**8;
   if (t === 1) {
     g.x = g.goal;
     g.tilt = 0;

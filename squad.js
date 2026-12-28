@@ -395,7 +395,7 @@ export class Squad {
       p.goal = p.x;
       p.tilt = p.dive = p.roll = 0;
       p.lane = this.answerMode === 'fly' && p.hp > 0 && canFly(card.q.row)
-        ? laneState(card, this.limit, i) : null;
+        ? laneState(card, this.limit, i, this.readPause) : null;
     }
     this.signal('ask');
   }
@@ -637,7 +637,7 @@ export class Squad {
         if (p.lane) advanceLane(p,p.lane.locked>=0 ? dt : step,answer=>{
           p.answer = answer;
           p.lane = null;
-        });
+        },this.readPause);
       }
       this.spent += step;
       if (!this.practice) this.lessonTime += step;

@@ -6,7 +6,7 @@ with sync_playwright() as pw:
  def hit(x):p.locator(x).first.click()
  try:
   assert p.evaluate("typeof XLSX==='undefined' && document.querySelector('#sheetSource').type==='application/json'")
-  hit('#bankBtn');assert p.evaluate("typeof XLSX==='undefined'");hit('#modalActions .gold')
+  hit('#bankBtn');assert p.evaluate("typeof XLSX==='undefined'");hit('#newImport')
   assert p.evaluate("typeof XLSX.read==='function' && !document.querySelector('#sheetSource')")
   print('sheetjs loaded on first import',p.evaluate('XLSX.version'),flush=True)
   with p.expect_download() as file:hit('#template')
@@ -20,7 +20,7 @@ with sync_playwright() as pw:
   check('班级.csv','题目,正确答案,干扰项1\n今天几号,11,12\n今天几号,11,12'.encode('gb18030'),1)
   hit('#useOnce');assert p.locator('#subjectTitle').inner_text()=='我的题库';hit('#launchBtn');p.locator('#prompt').wait_for(timeout=16000);assert '今天几号' in p.locator('#question').inner_text();p.keyboard.press('Escape');hit('#modalActions button');p.get_by_text('首页',exact=True).click();p.reload();assert p.locator('#subjectTitle').inner_text()=='全科挑战';assert '今天几号' not in p.evaluate('JSON.stringify(localStorage)')
   assert p.evaluate("typeof XLSX==='undefined'")
-  hit('#moreBtn');hit('[data-mode="relay"]');hit('#matchImport');check('test.csv',template,3);hit('#modalActions .gold');assert p.locator('#roster').is_visible();assert '我的题库' in p.locator('#body').inner_text();p.screenshot(path=out/'class-import.jpg',quality=93)
+  hit('#moreBtn');hit('[data-mode="relay"]');hit('#matchImport');check('test.csv',template,3);hit('#modalActions .gold');assert p.locator('#roster').is_visible();assert 'test · 3 题' in p.locator('#matchSelect').inner_text();p.screenshot(path=out/'class-import.jpg',quality=93)
   assert not errors and not external,(errors,external);print('import ok',flush=True)
  except Exception:
   print('FAILED',errors,flush=True);p.screenshot(path=out/'bank-error.jpg');raise

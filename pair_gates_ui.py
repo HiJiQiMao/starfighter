@@ -45,7 +45,7 @@ def test(page):
         page.wait_for_function("typeof document.querySelector('#quickDuel')?.onclick==='function'",polling=35)
         run('document.fonts.ready.then(()=>advance(4))')
     def upload(name,rows):
-        run("ui('#bankBtn');gold()")
+        run("ui('#bankBtn');ui('#newImport')")
         at('#fileBank').set_input_files(dict(name=name+'.json',mimeType='application/json',buffer=json.dumps(rows,ensure_ascii=False).encode()))
         page.wait_for_function("!el('#modalActions .gold').disabled",polling=30)
         run('gold()')
@@ -81,11 +81,73 @@ def test(page):
     page.goto(args.html.resolve().as_uri());run('advance(4)')
     assert run("!!el('#world').getContext('webgl2')")==args.gpu
     assert at('#app').get_attribute('data-board')=='glass'
-    run("ui('#comfortBtn');ui('[data-pace=pair]');ui('[data-answer-mode=fly]');ui('#readPause')")
+    run("ui('#comfortBtn');ui('[data-pace=pair]');ui('[data-answer-mode=fly]')")
     assert not at('#readPause').is_checked();shot('settings')
     run("ui('[data-pace=solo]')");assert at('#readPause').is_checked() and at('[data-answer-mode=choice]').get_attribute('aria-pressed')=='true'
     reload();run("ui('#quickDuel')");assert not at('#readPause').is_checked()
-    run("ui('#readPause');ui('#closeBtn')")
+    assert '自动穿门' in at('#readHint').inner_text()
+    run('gold();challengeNow();advance(2)')
+    before=run('geometry()')
+    far=correct_doors()
+    y=690
+    origins=[(200,y),(1160,y)]
+    def swipe(points,destinations):
+        send('touchStart',points)
+        send('touchMove',destinations)
+        send('touchEnd',[])
+        run('advance(3)')
+    def selected():
+        return run("[...document.querySelectorAll('[data-gate][aria-pressed=true]')].map(e=>Number(e.dataset.gate))")
+    # Lower-screen swipes use relative movement. Releasing a finger keeps the
+    # selection adjustable. A second swipe can start anywhere on the same side.
+    swipe(origins,[(33,y),(1330,y)])
+    counts=[t['n'] for t in run('targets()')]
+    assert selected()==[0,counts[1]-1]
+    swipe([(333,y),(920,y)],[(590,y),(701,y)])
+    assert selected()==[counts[0]-1,0]
+    send('touchStart',origins);send('touchMove',[(36,y),(1330,y)])
+    run('advance(2)');send('touchCancel',[]);run('advance(1)')
+    assert selected()==[counts[0]-1,0]
+    assert not at('.yes,.no').count()
+    run('advance(40)')
+    assert all(a[1]<b[1] for a,b in zip(far,correct_doors()))
+    assert before==run('geometry()')
+    shot('auto-mid')
+    # Toggle the live reading preference twice. Gates should stop in place
+    # and then resume their approach on the remaining clock.
+    def toggle():
+        run("ui('#pauseBtn');ui('#modalActions button:nth-child(2)');ui('#readPause');ui('#closeBtn');gold();advance(2)")
+    toggle()
+    stopped=correct_doors();run('advance(10)')
+    assert stopped==correct_doors()
+    toggle()
+    run("until(()=>el('#roundLabel').innerText.includes('1 秒'))")
+    near=correct_doors()
+    assert all(a[1]<b[1] for a,b in zip(stopped,near))
+    swipe([(x+(-66 if x<683 else 66),yy) for x,yy in near],near)
+    assert selected()==[t['i'] for t in run('targets()')]
+    assert at('#laneSigns i.aimed').count()==2 and not at('.yes,.no').count()
+    shot('auto-near')
+    run("until(()=>!document.querySelector('#laneSigns i'))")
+    assert not at('.yes,.no').count()
+    reveal()
+    run('challengeNow();advance(2)')
+    doors=correct_doors()
+    page.touchscreen.tap(*doors[0]);run('advance(8)')
+    assert '已锁定' in at('.u0 b').inner_text() and not at('.yes,.no').count()
+    assert '滑动选道' in at('.u1 b').inner_text()
+    p=at('.u1 [data-gate]').nth(run('targets()[1].i'))
+    p.tap();reveal()
+    run('challengeNow();advance(121)')
+    assert all('超时' in label for label in at('.lock b').all_inner_texts())
+    reload();run("ui('#quickDuel');ui('[data-quick-mode=coop]');gold();challengeNow();advance(5)")
+    doors=correct_doors()
+    swipe([(x+(-55 if x<683 else 55),yy) for x,yy in doors],doors)
+    run("until(()=>!document.querySelector('#laneSigns i'))")
+    reveal()
+    assert '合击' in at('#strikeCall').inner_text()
+    print('PASS real two-finger steering, cancel, late re-aim, freeze, automatic pass, staggered lock and timeout',flush=True)
+    reload();run("ui('#quickDuel');ui('#readPause');ui('#closeBtn')")
     # A file reload can briefly hide preferences even with no bank or class saved.
     page.add_init_script('''(()=>{
       if (!sessionStorage.getItem('simulateMissingPrefs')) return;
